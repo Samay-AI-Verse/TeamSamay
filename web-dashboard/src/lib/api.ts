@@ -25,7 +25,27 @@ import type {
   UserProfile,
 } from "@/types/api";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
+const configuredApiBase = process.env.NEXT_PUBLIC_API_URL;
+const isLocalApiBase = /^https?:\/\/(?:localhost|127\.0\.0\.1):8000\/api\/v1\/?$/.test(
+  configuredApiBase || ""
+);
+const API_BASE =
+  process.env.NODE_ENV === "development" && (!configuredApiBase || isLocalApiBase)
+    ? "/api/v1"
+    : configuredApiBase || "http://localhost:8000/api/v1";
+
+async function fetchBackend(url: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, init);
+  } catch (error) {
+    if (error instanceof TypeError) {
+      throw new Error(
+        `Could not reach the backend at ${url}. Check that the backend is running, the frontend API URL is correct, and CORS allows this frontend.`
+      );
+    }
+    throw error;
+  }
+}
 
 export function getStoredToken(): string | null {
   if (typeof window === "undefined") return null;
@@ -62,7 +82,7 @@ async function refreshStoredSession(): Promise<TokenResponse> {
   if (!refreshToken) throw new Error("Your session has expired. Please sign in again.");
 
   if (!refreshInFlight) {
-    refreshInFlight = fetch(`${API_BASE}/auth/refresh`, {
+    refreshInFlight = fetchBackend(`${API_BASE}/auth/refresh`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ refresh_token: refreshToken }),
@@ -98,7 +118,7 @@ async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
     headers.set("Content-Type", "application/json");
   }
 
-  let res = await fetch(`${API_BASE}${path}`, {
+  let res = await fetchBackend(`${API_BASE}${path}`, {
     ...init,
     headers,
     cache: "no-store",
@@ -112,7 +132,7 @@ async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
   ) {
     const refreshed = await refreshStoredSession();
     headers.set("Authorization", `Bearer ${refreshed.access_token}`);
-    res = await fetch(`${API_BASE}${path}`, {
+    res = await fetchBackend(`${API_BASE}${path}`, {
       ...init,
       headers,
       cache: "no-store",
