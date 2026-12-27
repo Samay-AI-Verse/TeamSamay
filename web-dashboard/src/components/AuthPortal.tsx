@@ -91,7 +91,7 @@ export function AuthPortal() {
           };
           if (!pending.token || !pending.email) throw new Error("Invalid onboarding state.");
           setHasPendingGoogleRegistration(true);
-          setNotice("A Google registration is unfinished. Continue setup from the home page, or sign in below.");
+          setNotice("A Google registration is unfinished. Continue setup to finish creating your account, or sign in below.");
         } catch {
           window.sessionStorage.removeItem(pendingKey);
           setNotice("Google setup expired. Click Continue with Google to start again.");
@@ -179,7 +179,7 @@ export function AuthPortal() {
           fullName: params.get("google_name") || "",
         })
       );
-      router.replace("/");
+      router.replace("/register");
     }
   }, [router, setSession]);
 
@@ -461,7 +461,7 @@ export function AuthPortal() {
                   <div>
                     <span>{notice}</span>
                     {hasPendingGoogleRegistration && (
-                      <Link href="/" className="ml-1 font-semibold text-[#b95c2b] hover:underline">
+                      <Link href="/register" className="ml-1 font-semibold text-[#b95c2b] hover:underline">
                         Continue setup
                       </Link>
                     )}
