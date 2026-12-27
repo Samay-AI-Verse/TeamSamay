@@ -109,12 +109,27 @@ class BackendSettings(BaseSettings):
     groq_api_key: str = ""
     groq_llm_model: str = "openai/gpt-oss-120b"
     groq_stt_model: str = "whisper-large-v3"
-    embedding_provider: str = "local"  # local | gemini | huggingface | disabled
+    embedding_provider: str = "auto"  # auto | local | gemini | huggingface | disabled
     embedding_model: str = "l3cube-pune/indic-sentence-similarity-sbert"
     embedding_dim: int = 768
     gemini_api_key: str = ""
     hf_token: str = ""
     enable_encoder_warmup: bool = True
+
+    @model_validator(mode="after")
+    def _resolve_embedding_provider(self) -> BackendSettings:
+        provider = (self.embedding_provider or "auto").strip().lower()
+        if provider == "auto":
+            if self.app_env.lower() == "production":
+                if self.gemini_api_key.strip():
+                    self.embedding_provider = "gemini"
+                elif self.hf_token.strip():
+                    self.embedding_provider = "huggingface"
+                else:
+                    self.embedding_provider = "disabled"
+            else:
+                self.embedding_provider = "local"
+        return self
     ai_confidence_threshold: float = 0.80
     rag_min_similarity: float = 0.75
     duplicate_similarity_threshold: float = 0.85
