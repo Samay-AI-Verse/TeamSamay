@@ -307,6 +307,36 @@ export function IncidentGraph({
     );
   }, [filteredGrievances, selectedTaluka, selectedDeptId]);
 
+  const [selectedDuplicateKey, setSelectedDuplicateKey] = useState<string | null>(null);
+
+  const duplicateGroups = useMemo(() => {
+    const byKey = new Map<string, GrievanceSummaryItem[]>();
+    for (const g of complaintNodes) {
+      const key = `${g.broad_location_taluka}::${g.department_id}::${g.category_id}`;
+      const list = byKey.get(key) || [];
+      list.push(g);
+      byKey.set(key, list);
+    }
+    return Array.from(byKey.entries())
+      .filter(([, items]) => items.length >= 2)
+      .map(([key, items]) => ({
+        key,
+        categoryId: items[0].category_id,
+        taluka: items[0].broad_location_taluka,
+        items,
+      }));
+  }, [complaintNodes]);
+
+  const duplicateKeyByComplaintId = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const grp of duplicateGroups) {
+      for (const item of grp.items) {
+        m.set(item.id, grp.key);
+      }
+    }
+    return m;
+  }, [duplicateGroups]);
+
   const detailQ = useQuery({
     queryKey: ["graph-complaint-detail", selectedComplaint?.id],
     queryFn: () => api.getGrievance(selectedComplaint!.id),
@@ -323,6 +353,8 @@ export function IncidentGraph({
   const COL3_W = 278;
   const COL4_X = 1032;
   const COL4_W = 320;
+  const COL5_X = 1438;
+  const COL5_W = 228;
 
   const NODE_H_T = 62;
   const GAP_T = 14;
@@ -330,6 +362,8 @@ export function IncidentGraph({
   const GAP_D = 14;
   const NODE_H_C = 92;
   const GAP_C = 14;
+  const NODE_H_DUP = 78;
+  const GAP_DUP = 16;
   const TOP_PAD = 42;
 
   const talukaHeight = talukaNodes.length
@@ -345,7 +379,9 @@ export function IncidentGraph({
   const worldH = Math.max(540, TOP_PAD * 2 + Math.max(talukaHeight, deptHeight, compHeight));
   const worldW =
     selectedTaluka && selectedDeptId
-      ? COL4_X + COL4_W + 60
+      ? duplicateGroups.length > 0
+        ? COL5_X + COL5_W + 60
+        : COL4_X + COL4_W + 60
       : selectedTaluka
         ? COL3_X + COL3_W + 60
         : districtExpanded
@@ -688,6 +724,40 @@ export function IncidentGraph({
                   />
                 );
               })}
+
+            {/* Duplicate / Same-Area Complaints -> Duplicate Cluster Node */}
+            {selectedTaluka &&
+              selectedDeptId &&
+              duplicateGroups.map((grp, grpIdx) => {
+                const itemIndices = grp.items
+                  .map((it) => complaintNodes.findIndex((c) => c.id === it.id))
+                  .filter((i) => i >= 0);
+                if (itemIndices.length < 2) return null;
+                const avgCy =
+                  itemIndices.reduce(
+                    (sum, i) => sum + compStartY + i * (NODE_H_C + GAP_C) + NODE_H_C / 2,
+                    0
+                  ) / itemIndices.length;
+                const dupY = Math.max(TOP_PAD, avgCy - NODE_H_DUP / 2 + grpIdx * 8);
+                const dupCenterY = dupY + NODE_H_DUP / 2;
+                const isDupActive =
+                  selectedDuplicateKey === grp.key ||
+                  (selectedComplaint && duplicateKeyByComplaintId.get(selectedComplaint.id) === grp.key);
+                return itemIndices.map((i) => {
+                  const cy = compStartY + i * (NODE_H_C + GAP_C) + NODE_H_C / 2;
+                  return (
+                    <path
+                      key={`e-dup-${grp.key}-${i}`}
+                      d={bezier(COL4_X + COL4_W, cy, COL5_X, dupCenterY)}
+                      fill="none"
+                      stroke={isDupActive ? "#d97706" : "#f59e0b"}
+                      strokeWidth={isDupActive ? 2.6 : 1.8}
+                      strokeDasharray="6 4"
+                      strokeOpacity={isDupActive ? 1 : 0.72}
+                    />
+                  );
+                });
+              })}
           </svg>
 
           {/* Column 1: District Hub */}
@@ -909,9 +979,76 @@ export function IncidentGraph({
                       </span>
                       <span>{new Date(g.created_at).toLocaleDateString("en-IN")}</span>
                     </div>
+                    {duplicateKeyByComplaintId.has(g.id) && (
+                      <span
+                        title="Linked duplicate / same-area complaint"
+                        className="absolute -right-1.5 top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full border border-white bg-amber-500"
+                      />
+                    )}
                   </button>
                 );
               })}
+
+              {/* Column 5: Duplicate / Same-Area Cluster Nodes */}
+              {duplicateGroups.length > 0 && (
+                <>
+                  <p
+                    style={{ left: `${COL5_X}px`, top: `${Math.max(10, compStartY - 26)}px` }}
+                    className="absolute text-[10px] font-bold uppercase tracking-wider text-amber-800"
+                  >
+                    Duplicates ({duplicateGroups.length})
+                  </p>
+                  {duplicateGroups.map((grp, grpIdx) => {
+                    const itemIndices = grp.items
+                      .map((it) => complaintNodes.findIndex((c) => c.id === it.id))
+                      .filter((i) => i >= 0);
+                    const avgCy =
+                      itemIndices.length > 0
+                        ? itemIndices.reduce(
+                            (sum, i) => sum + compStartY + i * (NODE_H_C + GAP_C) + NODE_H_C / 2,
+                            0
+                          ) / itemIndices.length
+                        : compStartY;
+                    const dupY = Math.max(TOP_PAD, avgCy - NODE_H_DUP / 2 + grpIdx * 8);
+                    const active = selectedDuplicateKey === grp.key;
+                    return (
+                      <button
+                        key={grp.key}
+                        suppressHydrationWarning
+                        type="button"
+                        onClick={() => {
+                          setSelectedDuplicateKey(active ? null : grp.key);
+                          setSelectedComplaint(null);
+                        }}
+                        style={{
+                          left: `${COL5_X}px`,
+                          top: `${dupY}px`,
+                          width: `${COL5_W}px`,
+                          height: `${NODE_H_DUP}px`,
+                        }}
+                        className={`absolute rounded-xl border px-3.5 py-2.5 text-left transition ${
+                          active
+                            ? "border-amber-500 bg-amber-50 shadow-md ring-2 ring-amber-400/30"
+                            : "border-amber-300 bg-amber-50/80 hover:border-amber-500 hover:bg-amber-50"
+                        }`}
+                      >
+                        <span className="absolute -left-1.5 top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full border border-white bg-amber-500" />
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-bold text-amber-950">
+                            Duplicate Cluster
+                          </span>
+                          <span className="rounded-full bg-amber-200 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-950">
+                            {grp.items.length}
+                          </span>
+                        </div>
+                        <p className="mt-1 truncate text-[10px] text-amber-900/80">
+                          {grp.taluka} · {grp.categoryId} · Click to inspect
+                        </p>
+                      </button>
+                    );
+                  })}
+                </>
+              )}
             </>
           )}
         </div>
@@ -958,6 +1095,70 @@ export function IncidentGraph({
             <RotateCcw className="h-3.5 w-3.5" />
           </button>
         </div>
+
+        {/* Fixed Right Slide-Over Duplicate Cluster Inspector */}
+        {!selectedComplaint && selectedDuplicateKey && (() => {
+          const grp = duplicateGroups.find((d) => d.key === selectedDuplicateKey);
+          if (!grp) return null;
+          return (
+            <aside className="absolute inset-y-3 right-4 z-30 flex w-[360px] max-w-[92%] flex-col overflow-hidden rounded-2xl border border-amber-300 bg-white shadow-2xl">
+              <div className="flex items-start justify-between gap-2 border-b border-amber-200 bg-amber-50/70 p-5 pb-3.5">
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-amber-800">
+                    Linked Duplicate Cluster
+                  </p>
+                  <h3 className="mt-0.5 text-sm font-bold text-[#161614]">
+                    {grp.items.length} Complaints in {grp.taluka}
+                  </h3>
+                </div>
+                <button
+                  suppressHydrationWarning
+                  type="button"
+                  onClick={() => setSelectedDuplicateKey(null)}
+                  aria-label="Close"
+                  className="rounded-lg p-1 text-[#78716c] hover:bg-white hover:text-[#161614]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="flex-1 space-y-2.5 overflow-y-auto overflow-x-hidden p-4 text-xs">
+                <p className="text-[11px] text-[#57534e]">
+                  These complaints share the same taluka, department, and category ({grp.categoryId}). Click any ticket to inspect its full details.
+                </p>
+                {grp.items.map((item) => (
+                  <button
+                    key={item.id}
+                    suppressHydrationWarning
+                    type="button"
+                    onClick={() => {
+                      setSelectedDuplicateKey(null);
+                      setSelectedComplaint(item);
+                    }}
+                    className="w-full rounded-xl border border-[#e5ded2] bg-[#faf8f4] p-3 text-left transition hover:border-[#cf6d39] hover:bg-white"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[11px] font-bold text-[#161614]">
+                        {item.tracking_code}
+                      </span>
+                      <span
+                        className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[9px] font-semibold ${statusPillMeta(item.status, Boolean(item.sensitive)).className}`}
+                      >
+                        <span className={`h-1.5 w-1.5 rounded-full ${statusDot(item.status, Boolean(item.sensitive))}`} />
+                        {statusPillMeta(item.status, Boolean(item.sensitive)).label}
+                      </span>
+                    </div>
+                    <p className="mt-1 line-clamp-2 text-[11px] leading-snug text-[#292524]">
+                      {item.ai_summary || item.status}
+                    </p>
+                    <p className="mt-1 font-mono text-[10px] text-[#78716c]">
+                      {item.priority} · {new Date(item.created_at).toLocaleDateString("en-IN")}
+                    </p>
+                  </button>
+                ))}
+              </div>
+            </aside>
+          );
+        })()}
 
         {/* Fixed Right Slide-Over Complaint Inspector */}
         {selectedComplaint && (
@@ -1012,54 +1213,6 @@ export function IncidentGraph({
                     </p>
                   )}
               </div>
-
-              {/* Related / Potential Duplicate Tree (Vercel-style nested lines) */}
-              {(() => {
-                const related = filteredGrievances.filter(
-                  (g) =>
-                    g.id !== selectedComplaint.id &&
-                    g.department_id === selectedComplaint.department_id &&
-                    g.broad_location_taluka === selectedComplaint.broad_location_taluka &&
-                    g.category_id === selectedComplaint.category_id
-                );
-                if (related.length === 0) return null;
-                return (
-                  <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-amber-900">
-                        Same Area &amp; Category ({related.length + 1})
-                      </p>
-                      <span className="rounded-full bg-amber-200/80 px-2 py-0.5 text-[9px] font-bold text-amber-950">
-                        Grouped
-                      </span>
-                    </div>
-                    <div className="mt-2 ml-1.5 space-y-1.5 border-l-2 border-amber-300 pl-3">
-                      {related.slice(0, 4).map((item) => (
-                        <button
-                          key={item.id}
-                          suppressHydrationWarning
-                          type="button"
-                          onClick={() => setSelectedComplaint(item)}
-                          className="relative flex w-full items-center justify-between gap-2 rounded-lg border border-amber-200/80 bg-white px-2.5 py-1.5 text-left transition hover:border-[#cf6d39]"
-                        >
-                          <span className="absolute -left-3 top-1/2 h-0.5 w-3 bg-amber-300" />
-                          <span className="min-w-0">
-                            <span className="block truncate font-mono text-[10px] font-bold text-[#161614]">
-                              {item.tracking_code}
-                            </span>
-                            <span className="block truncate text-[10px] text-[#78716c]">
-                              {item.ai_summary || item.status}
-                            </span>
-                          </span>
-                          <span className="shrink-0 rounded-full border border-[#e5ded2] bg-[#faf8f4] px-2 py-0.5 text-[9px] font-semibold text-[#57534e]">
-                            {statusPillMeta(item.status, Boolean(item.sensitive)).label}
-                          </span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                );
-              })()}
 
               <dl className="space-y-2 border-t border-[#eee8dc] pt-3">
                 <div className="flex justify-between gap-2">
