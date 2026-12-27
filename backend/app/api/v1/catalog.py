@@ -486,7 +486,12 @@ def list_departments_management(
     if not dept_ids:
         return []
 
-    grievances = db.scalars(select(Grievance).where(Grievance.department_id.in_(dept_ids))).all()
+    grievances = db.scalars(
+        select(Grievance).where(
+            Grievance.department_id.in_(dept_ids),
+            Grievance.data_origin != "SYNTHETIC_DEMO",
+        )
+    ).all()
     users = db.scalars(
         select(User).where(User.department_id.in_(dept_ids), User.role.in_(["DEPARTMENT", "OFFICER"]))
     ).all()
@@ -521,7 +526,14 @@ def get_department_management(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Department not found.")
 
     now = datetime.now(timezone.utc)
-    grievances = list(db.scalars(select(Grievance).where(Grievance.department_id == department_id)).all())
+    grievances = list(
+        db.scalars(
+            select(Grievance).where(
+                Grievance.department_id == department_id,
+                Grievance.data_origin != "SYNTHETIC_DEMO",
+            )
+        ).all()
+    )
     users = list(
         db.scalars(
             select(User).where(User.department_id == department_id, User.role.in_(["DEPARTMENT", "OFFICER"]))
