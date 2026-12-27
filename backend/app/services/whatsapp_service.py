@@ -114,6 +114,7 @@ def _queue_reply(
     event: WhatsAppInboundEvent,
     contact: WhatsAppContact,
     text: str,
+    buttons: list[dict[str, str]] | None = None,
 ) -> str:
     response = text.strip()[:4000]
     contact.last_provider_message_id = event.provider_message_id
@@ -124,6 +125,7 @@ def _queue_reply(
         recipient=contact.phone_number,
         text=response,
         recipient_user_id=contact.user_id,
+        buttons=buttons,
     )
     session.commit()
     return response
@@ -331,77 +333,96 @@ def _process_link_command(
     )
 
 
+_BTN_OPTIN = [{"id": "AGREE", "title": "AGREE"}, {"id": "HELP", "title": "HELP"}]
+_BTN_MENU = [{"id": "STATUS", "title": "STATUS"}, {"id": "HELP", "title": "HELP"}]
+_BTN_DRAFT = [{"id": "STATUS", "title": "STATUS"}, {"id": "CANCEL", "title": "CANCEL"}]
+_BTN_REVIEW = [
+    {"id": "Yes", "title": "Yes"},
+    {"id": "Edit", "title": "Edit"},
+    {"id": "CANCEL", "title": "CANCEL"},
+]
+
+
 def _handle_message(
     session: Session,
     event: WhatsAppInboundEvent,
     contact: WhatsAppContact,
     settings: BackendSettings,
-) -> str:
+) -> tuple[str, list[dict[str, str]] | None]:
     message = _event_text(event)
     upper = message.upper()
 
     link_response = _process_link_command(session, event, contact, message, settings)
     if link_response is not None:
-        return link_response
+        return link_response, _BTN_MENU
 
     if upper in {"STOP", "UNSUBSCRIBE", "QUIT"}:
         contact.whatsapp_opted_in = False
         contact.onboarding_state = "OPTED_OUT"
-        return "WhatsApp messages are turned off. Send AGREE any time to opt in again."
+        return "WhatsApp messages are turned off. Send AGREE any time to opt in again.", _BTN_OPTIN
     if upper in {"HELP", "MENU"}:
         return (
             "SamadhanSetu: send AGREE to enable this WhatsApp service. Then share your name and describe "
-            "the issue. Send STATUS or TRACK <tracking-code> for your own complaint updates. Send STOP to opt out."
+            "the issue. Send STATUS or TRACK <tracking-code> for your own complaint updates. Send STOP to opt out.",
+            _BTN_MENU if contact.whatsapp_opted_in else _BTN_OPTIN,
         )
     if contact.onboarding_state == "BLOCKED":
-        return "We could not safely link this number to one account. Please contact support or sign in to the dashboard."
+        return (
+            "We could not safely link this number to one account. Please contact support or sign in to the dashboard.",
+            None,
+        )
     if not contact.whatsapp_opted_in:
         if upper not in {"AGREE", "START"}:
             return (
                 "To file complaints and receive WhatsApp updates, reply AGREE. This service uses your WhatsApp "
-                "number to link and track your complaints. Reply STOP any time to opt out."
+                "number to link and track your complaints. Reply STOP any time to opt out.",
+                _BTN_OPTIN,
             )
         contact.whatsapp_opted_in = True
         if contact.user_id is None:
             contact.onboarding_state = "NAME"
-            return "Thanks. Please send your full name to create your Citizen profile."
+            return "Thanks. Please send your full name to create your Citizen profile.", None
         contact.onboarding_state = "ACTIVE"
         return (
             f"WhatsApp updates are enabled for {contact.display_name or 'your account'}. "
-            "Describe a civic issue to file it, or send STATUS to track your complaints."
+            "Describe a civic issue to file it, or send STATUS to track your complaints.",
+            _BTN_MENU,
         )
 
     user = session.get(User, contact.user_id) if contact.user_id else None
     if user is None and contact.onboarding_state == "NAME":
         name = " ".join(message.split())
         if len(name) < 2 or len(name) > 160 or any(char.isdigit() for char in name):
-            return "Please send your name using 2 to 160 letters; do not include a phone number."
+            return "Please send your name using 2 to 160 letters; do not include a phone number.", None
         _new_whatsapp_citizen(session, contact, name)
-        return f"Welcome, {name}. Describe the civic issue and where it is happening."
+        return f"Welcome, {name}. Describe the civic issue and where it is happening.", _BTN_MENU
     if user is None:
         contact.whatsapp_opted_in = False
         contact.onboarding_state = "CONSENT"
-        return "Please reply AGREE to start the secure Citizen setup."
+        return "Please reply AGREE to start the secure Citizen setup.", _BTN_OPTIN
 
     if user.role in {"OFFICER", "DEPARTMENT"}:
         action_reply = _process_staff_action(session, event, contact, message)
         if action_reply is not None:
-            return action_reply
-        return "Staff WhatsApp is for assignment alerts only. Reply ACCEPT <code> or ACK <code> from an assignment message. Send STOP to opt out."
+            return action_reply, None
+        return (
+            "Staff WhatsApp is for assignment alerts only. Reply ACCEPT <code> or ACK <code> from an assignment message. Send STOP to opt out.",
+            None,
+        )
     if user.role != "CITIZEN":
-        return "This account cannot use the Citizen WhatsApp service. Please contact support."
+        return "This account cannot use the Citizen WhatsApp service. Please contact support.", None
 
     track_match = _TRACK_COMMAND.fullmatch(message)
     if upper in {"STATUS", "MY COMPLAINTS"} or track_match is not None:
         code = track_match.group(1) if track_match else None
-        return _status_for_contact(session, user, code)
+        return _status_for_contact(session, user, code), _BTN_MENU
     if upper == "CANCEL":
         if contact.active_draft_id:
             grievance_service.cancel_draft(session, contact.active_draft_id, _actor(user))
             contact.active_draft_id = None
-        return "Draft cancelled. Send a new message whenever you want to report an issue."
+        return "Draft cancelled. Send a new message whenever you want to report an issue.", _BTN_MENU
     if not message:
-        return "Send a text description of the civic issue. Send STATUS to track a complaint."
+        return "Send a text description of the civic issue. Send STATUS to track a complaint.", _BTN_MENU
 
     response = grievance_service.create_intake_draft(
         session=session,
@@ -420,13 +441,20 @@ def _handle_message(
         contact.active_draft_id = response.draft_id
         return (
             f"Complaint submitted successfully. Tracking ID: {grievance.tracking_code}. "
-            f"Status: {grievance.status}. Send STATUS any time to check progress."
+            f"Status: {grievance.status}. Send STATUS any time to check progress.",
+            _BTN_MENU,
         )
     extraction = response.extraction
+    reply_buttons = (
+        _BTN_REVIEW
+        if (extraction.draft_stage == "READY_FOR_REVIEW" or extraction.ready_to_submit)
+        else _BTN_DRAFT
+    )
     return (
         extraction.assistant_reply_localized
         or extraction.confirmation_prompt_localized
-        or "Please share a little more detail so I can prepare your complaint."
+        or "Please share a little more detail so I can prepare your complaint.",
+        reply_buttons,
     )
 
 
@@ -446,11 +474,11 @@ def _process_event(session: Session, event: WhatsAppInboundEvent, settings: Back
     if contact is None:
         raise RuntimeError("WhatsApp contact disappeared while processing a message.")
 
-    response = _handle_message(session, event, contact, settings)
+    response, buttons = _handle_message(session, event, contact, settings)
     contact = session.get(WhatsAppContact, contact.id)
     if contact is None:
         raise RuntimeError("WhatsApp contact disappeared after processing a message.")
-    return _queue_reply(session, event, contact, response)
+    return _queue_reply(session, event, contact, response, buttons=buttons)
 
 
 def process_next_inbound_event(session: Session, settings: BackendSettings) -> bool:

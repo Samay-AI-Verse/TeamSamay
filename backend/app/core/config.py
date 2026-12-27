@@ -6,9 +6,29 @@ from functools import lru_cache
 from pathlib import Path
 
 # pyrefly: ignore[missing-import]
+from pydantic import model_validator
+# pyrefly: ignore[missing-import]
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _INFRA_ENV = Path(__file__).resolve().parents[3] / "infrastructure" / ".env"
+_DEFAULT_LOCAL_DB_HOST = "localhost:5432/samadhan_setu"
+
+
+def _normalize_postgres_url(url: str, *, driver: str | None = None) -> str:
+    """Normalize postgres:// or postgresql+driver:// URLs for Neon, Render, and local Postgres."""
+    cleaned = (url or "").strip()
+    if not cleaned or cleaned.startswith("sqlite"):
+        return cleaned
+    if cleaned.startswith("postgres://"):
+        cleaned = "postgresql://" + cleaned[len("postgres://") :]
+    if "://" not in cleaned:
+        return cleaned
+    scheme, rest = cleaned.split("://", 1)
+    if not scheme.startswith("postgresql"):
+        return cleaned
+    if driver:
+        return f"postgresql+{driver}://{rest}"
+    return f"postgresql://{rest}"
 
 
 class BackendSettings(BaseSettings):
@@ -60,10 +80,30 @@ class BackendSettings(BaseSettings):
     whatsapp_template_staff_status: str = ""
     whatsapp_template_language: str = "en_US"
 
-    # Databases
+    # Databases (accepts Neon/Render `DATABASE_URL` and optional `DATABASE_URL_UNPOOLED`)
     database_url: str = "postgresql+asyncpg://samadhan:samadhan_dev_password@localhost:5432/samadhan_setu"
+    database_url_unpooled: str = ""
     sync_database_url: str = "postgresql+psycopg://samadhan:samadhan_dev_password@localhost:5432/samadhan_setu"
     checkpointer_database_url: str = "postgresql://samadhan:samadhan_dev_password@localhost:5432/samadhan_setu"
+
+    @model_validator(mode="after")
+    def _derive_db_urls(self) -> BackendSettings:
+        if self.database_url and _DEFAULT_LOCAL_DB_HOST not in self.database_url:
+            if _DEFAULT_LOCAL_DB_HOST in self.sync_database_url:
+                self.sync_database_url = _normalize_postgres_url(self.database_url, driver="psycopg")
+            else:
+                self.sync_database_url = _normalize_postgres_url(self.sync_database_url, driver="psycopg")
+            if _DEFAULT_LOCAL_DB_HOST in self.checkpointer_database_url:
+                # Prefer unpooled direct connection for LangGraph PostgresSaver / DDL when available
+                source = self.database_url_unpooled or self.database_url
+                self.checkpointer_database_url = _normalize_postgres_url(source, driver=None)
+            else:
+                self.checkpointer_database_url = _normalize_postgres_url(self.checkpointer_database_url, driver=None)
+        elif self.sync_database_url and not self.sync_database_url.startswith("sqlite"):
+            self.sync_database_url = _normalize_postgres_url(self.sync_database_url, driver="psycopg")
+        if self.checkpointer_database_url and not self.checkpointer_database_url.startswith("sqlite"):
+            self.checkpointer_database_url = _normalize_postgres_url(self.checkpointer_database_url, driver=None)
+        return self
 
     # AI Core settings pass-through
     groq_api_key: str = ""

@@ -222,6 +222,19 @@ def queue_grievance_notifications(
             )
 
 
+def _normalize_buttons(buttons: list[dict[str, str]] | None) -> list[dict[str, str]]:
+    """Sanitize up to 3 WhatsApp reply buttons (Meta Cloud API limits: max 3, title <= 20 chars)."""
+    out: list[dict[str, str]] = []
+    for item in buttons or []:
+        btn_id = str(item.get("id") or "").strip()[:256]
+        title = str(item.get("title") or "").strip()[:20]
+        if btn_id and title:
+            out.append({"id": btn_id, "title": title})
+        if len(out) >= 3:
+            break
+    return out
+
+
 def queue_whatsapp_reply(
     session: Session,
     *,
@@ -229,10 +242,15 @@ def queue_whatsapp_reply(
     recipient: str,
     text: str,
     recipient_user_id: uuid.UUID | None = None,
+    buttons: list[dict[str, str]] | None = None,
 ) -> None:
     event_key = f"whatsapp-reply:{event_id}"
     if session.scalar(select(NotificationDelivery.id).where(NotificationDelivery.event_key == event_key)):
         return
+    clean_buttons = _normalize_buttons(buttons)
+    payload: dict[str, object] = {"text": text[:4000]}
+    if clean_buttons and len(text) <= 1024:
+        payload["buttons"] = clean_buttons
     session.add(
         NotificationDelivery(
             event_key=event_key,
@@ -240,7 +258,7 @@ def queue_whatsapp_reply(
             recipient_address=recipient,
             channel="WHATSAPP",
             template_key="session_text",
-            payload={"text": text[:4000]},
+            payload=payload,
         )
     )
 
@@ -286,12 +304,32 @@ def _send_whatsapp(settings: BackendSettings, delivery: NotificationDelivery) ->
     headers = {"Authorization": f"Bearer {settings.whatsapp_access_token}"}
     payload = delivery.payload
     if delivery.template_key == "session_text":
-        body: dict[str, object] = {
-            "messaging_product": "whatsapp",
-            "to": delivery.recipient_address,
-            "type": "text",
-            "text": {"preview_url": False, "body": payload["text"]},
-        }
+        raw_text = str(payload.get("text", ""))
+        raw_buttons = payload.get("buttons")
+        clean_buttons = _normalize_buttons(raw_buttons if isinstance(raw_buttons, list) else None)
+        if clean_buttons and len(raw_text) <= 1024:
+            body: dict[str, object] = {
+                "messaging_product": "whatsapp",
+                "to": delivery.recipient_address,
+                "type": "interactive",
+                "interactive": {
+                    "type": "button",
+                    "body": {"text": raw_text},
+                    "action": {
+                        "buttons": [
+                            {"type": "reply", "reply": {"id": b["id"], "title": b["title"]}}
+                            for b in clean_buttons
+                        ]
+                    },
+                },
+            }
+        else:
+            body = {
+                "messaging_product": "whatsapp",
+                "to": delivery.recipient_address,
+                "type": "text",
+                "text": {"preview_url": False, "body": raw_text},
+            }
     else:
         template_setting = _TEMPLATES.get(delivery.template_key)
         template_name = getattr(settings, template_setting, "") if template_setting else ""

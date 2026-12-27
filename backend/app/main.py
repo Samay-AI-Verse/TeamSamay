@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -18,6 +20,8 @@ from app.core.config import BackendSettings, get_settings
 from app.core.database import init_db_session_factory
 from app.jobs.sla_scheduler import start_sla_scheduler
 from app.jobs.communication_scheduler import start_communication_scheduler
+
+logger = logging.getLogger(__name__)
 
 
 def _upgrade_database(settings: BackendSettings) -> None:
@@ -50,12 +54,17 @@ def create_app() -> FastAPI:
             from app.services.engine_factory import get_shared_encoder
 
             def _warmup_encoder() -> None:
+                warmup_started_at = time.monotonic()
                 try:
                     enc = get_shared_encoder(runtime_settings)
                     if hasattr(enc, "warmup"):
                         enc.warmup()
+                    logger.info(
+                        "embedding_model_warmup duration_ms=%.1f",
+                        (time.monotonic() - warmup_started_at) * 1000,
+                    )
                 except Exception:
-                    pass
+                    logger.exception("Embedding model warmup failed; first intake may incur model-load delay.")
 
             threading.Thread(target=_warmup_encoder, daemon=True, name="encoder-warmup").start()
         try:
