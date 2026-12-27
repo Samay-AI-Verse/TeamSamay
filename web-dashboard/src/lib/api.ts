@@ -25,9 +25,16 @@ import type {
   UserProfile,
 } from "@/types/api";
 
-const configuredApiBase = process.env.NEXT_PUBLIC_API_URL;
-const isLocalApiBase = /^https?:\/\/(?:localhost|127\.0\.0\.1):8000\/api\/v1\/?$/.test(
-  configuredApiBase || ""
+function normalizeApiBase(raw: string | undefined): string {
+  const cleaned = (raw || "").trim().replace(/\/+$/, "");
+  if (!cleaned) return "";
+  if (/\/api\/v1$/i.test(cleaned)) return cleaned;
+  return `${cleaned}/api/v1`;
+}
+
+const configuredApiBase = normalizeApiBase(process.env.NEXT_PUBLIC_API_URL);
+const isLocalApiBase = /^https?:\/\/(?:localhost|127\.0\.0\.1):8000\/api\/v1$/i.test(
+  configuredApiBase
 );
 const API_BASE =
   process.env.NODE_ENV === "development" && (!configuredApiBase || isLocalApiBase)
