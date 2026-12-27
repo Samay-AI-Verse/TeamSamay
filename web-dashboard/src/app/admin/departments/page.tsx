@@ -304,12 +304,11 @@ export default function DepartmentsManagementPage() {
                     {item.department_name}
                   </p>
                   <p className="truncate text-[10px] text-[#9c958c]">
-                    {item.department_head?.full_name || `${item.active_cases} open · ${item.overdue_cases} late`}
+                    {item.department_head?.full_name || item.department_id}
                   </p>
                 </div>
-                <span className="flex shrink-0 flex-col items-end gap-1">
-                  <span className={`h-2 w-2 rounded-full ${statusDotClass(item.operational_status)}`} />
-                  <span className="font-mono text-[10px] text-[#a8a29e]">{item.active_cases}</span>
+                <span className="shrink-0 rounded-full bg-white/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-[#e8e3da]">
+                  {item.active_cases}
                 </span>
               </button>
             </div>
