@@ -81,6 +81,12 @@ def _locale(language: str) -> str:
     return language if language in {"en", "hi", "mr"} else "en"
 
 
+def _template_locale(language: str) -> str:
+    """Preserve full Meta WhatsApp template language codes such as en_US, en, hi, mr."""
+    cleaned = (language or "").strip()
+    return cleaned if cleaned else "en_US"
+
+
 def _action_token(session: Session, grievance: Grievance, recipient: User, action: str) -> str:
     token = "".join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(12))
     session.add(
@@ -361,7 +367,7 @@ def _send_whatsapp(settings: BackendSettings, delivery: NotificationDelivery) ->
             "type": "template",
             "template": {
                 "name": template_name,
-                "language": {"code": _locale(settings.whatsapp_template_language)},
+                "language": {"code": _template_locale(settings.whatsapp_template_language)},
                 "components": [
                     {
                         "type": "body",

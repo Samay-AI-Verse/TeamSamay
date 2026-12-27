@@ -68,3 +68,13 @@ services:
         sync: false
       - key: WHATSAPP_GRAPH_API_VERSION
         value: v23.0
+      - key: WHATSAPP_TEMPLATE_CITIZEN_SUBMITTED
+        sync: false
+      - key: WHATSAPP_TEMPLATE_CITIZEN_STATUS
+        sync: false
+      - key: WHATSAPP_TEMPLATE_STAFF_ASSIGNMENT
+        sync: false
+      - key: WHATSAPP_TEMPLATE_STAFF_STATUS
+        sync: false
+      - key: WHATSAPP_TEMPLATE_LANGUAGE
+        value: en_US

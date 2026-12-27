@@ -12,6 +12,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, status
+from fastapi.responses import PlainTextResponse
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -172,13 +173,13 @@ def create_whatsapp_link_challenge(
     )
 
 
-@router.get("/integrations/whatsapp/webhook")
+@router.get("/integrations/whatsapp/webhook", response_class=PlainTextResponse)
 def verify_whatsapp_webhook(
     mode: str | None = Query(default=None, alias="hub.mode"),
     verify_token: str | None = Query(default=None, alias="hub.verify_token"),
     challenge: str | None = Query(default=None, alias="hub.challenge"),
     settings: BackendSettings = Depends(get_settings),
-) -> str:
+) -> PlainTextResponse:
     if not settings.whatsapp_verify_token:
         raise HTTPException(status_code=503, detail="WhatsApp webhook verification is not configured.")
     if (
@@ -188,7 +189,7 @@ def verify_whatsapp_webhook(
         or not hmac.compare_digest(verify_token, settings.whatsapp_verify_token)
     ):
         raise HTTPException(status_code=403, detail="Webhook verification failed.")
-    return challenge
+    return PlainTextResponse(content=challenge)
 
 
 def _message_content(message: dict[str, Any]) -> tuple[str | None, str]:
