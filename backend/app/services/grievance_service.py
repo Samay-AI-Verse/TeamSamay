@@ -6,6 +6,7 @@ import logging
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from typing import Literal, cast
 
 from fastapi import HTTPException, status
 from sqlalchemy import desc, func, select
@@ -251,7 +252,7 @@ def create_intake_draft(
     ext = draft_out.extraction
     now_iso = datetime.now(timezone.utc).isoformat()
     latest_user_msg = (raw_text or "").strip() or ext.original_text.splitlines()[-1]
-    assistant_msg = (ext.assistant_reply_localized or ext.confirmation_prompt_localized).strip()
+    assistant_msg = (ext.assistant_reply_localized or ext.confirmation_prompt_localized or "").strip()
 
     # Check live tracking status when citizen asks about a GRV-... code inside chat
     tracking_preview: PublicTrackResponse | None = None
@@ -283,7 +284,7 @@ def create_intake_draft(
             draft_id=None,
             model_used=draft_out.model_used,
             extraction=ext,
-            conversation_history=[ChatMessageItem(**m) for m in updated_history],
+            conversation_history=[ChatMessageItem.model_validate(m) for m in updated_history],
             turn_number=1,
             attachments=[],
             langfuse_trace_id=draft_out.langfuse_trace_id,
@@ -306,7 +307,7 @@ def create_intake_draft(
             draft_id=existing_draft.id if existing_draft else None,
             model_used=draft_out.model_used,
             extraction=ext,
-            conversation_history=[ChatMessageItem(**m) for m in updated_history],
+            conversation_history=[ChatMessageItem.model_validate(m) for m in updated_history],
             turn_number=existing_draft.turn_count if existing_draft else 1,
             attachments=attachments,
             tracking_preview=tracking_preview,
@@ -721,7 +722,11 @@ def submit_grievance(
                 broad_location_locality=locality,
                 citizen_provided_location=f"{locality}, {taluka}" if taluka != "Unspecified" else locality,
                 duration_text=sec.duration_text or extraction.duration_text,
-                urgency=sec_cat.default_priority if sec_cat.sensitive else extraction.urgency,
+                urgency=(
+                    cast(Literal["LOW", "MEDIUM", "HIGH", "CRITICAL"], sec_cat.default_priority)
+                    if sec_cat.sensitive and sec_cat.default_priority in ("LOW", "MEDIUM", "HIGH", "CRITICAL")
+                    else extraction.urgency
+                ),
                 sentiment=extraction.sentiment,
                 confidence=extraction.confidence,
                 missing_fields=[],
