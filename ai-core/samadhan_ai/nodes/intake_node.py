@@ -522,6 +522,7 @@ class IntakeAgent:
 
         last_err: Exception | None = None
         for attempt in range(self.settings.llm_max_retries + 1):
+            llm_started_at = time.monotonic()
             try:
                 base_meta = sanitize_trace_metadata(
                     {
@@ -1219,13 +1220,14 @@ class IntakeAgent:
             latency_ms,
         )
         trace_id = getattr(handler, "last_trace_id", None) if handler else None
-        flush_started_at = time.monotonic()
-        self.langfuse.flush()
-        flush_ms = (time.monotonic() - flush_started_at) * 1000
+        # Flush Langfuse asynchronously so network latency never blocks the citizen's chat response
+        if self.langfuse.enabled:
+            import threading
+
+            threading.Thread(target=self.langfuse.flush, daemon=True, name="langfuse-flush").start()
         logger.info(
-            "intake_phase phase=langfuse_flush duration_ms=%.1f total_duration_ms=%.1f",
-            flush_ms,
-            latency_ms + flush_ms,
+            "intake_phase phase=langfuse_flush mode=async total_duration_ms=%.1f",
+            latency_ms,
         )
         return IntakeDraftOutput(
             extraction=ext,

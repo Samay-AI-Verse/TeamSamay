@@ -47,6 +47,7 @@ class SamadhanAIEngine:
         encoder: TextEncoderPort | None = None,
         checkpointer: Any | None = None,
         category_search_port: Any | None = None,
+        langfuse: LangfuseManager | None = None,
     ) -> None:
         self.settings = settings
         self.catalog_port = catalog_port
@@ -54,7 +55,7 @@ class SamadhanAIEngine:
         self.vector_port = vector_port
         self.dispatcher_port = dispatcher_port
 
-        self.langfuse = LangfuseManager(settings)
+        self.langfuse = langfuse if langfuse is not None else LangfuseManager(settings)
         self.retriever = GrievanceRetriever(vector_port=vector_port, settings=settings, encoder=encoder)
         self.category_classifier = SemanticCategoryClassifier(
             encoder=self.retriever.encoder,
