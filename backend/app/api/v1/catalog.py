@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import uuid
 from datetime import datetime, timezone
 from typing import Literal
@@ -25,6 +24,7 @@ from app.schemas.grievances import CategoryCreateRequest, CategoryUpdateRequest
 from app.services.engine_factory import get_shared_encoder
 from database.schema import AuditLog, Department, Grievance, GrievanceCategory, User
 from samadhan_ai.contracts import CategoryPolicyRecord, DepartmentRecord
+from samadhan_ai.rag.category_classifier import build_category_embedding_text, compute_content_hash
 
 router = APIRouter(tags=["Catalog & Policies"])
 
@@ -40,19 +40,8 @@ def _sync_category_index(db: Session, settings: BackendSettings) -> int:
 
     for category in cats:
         department = departments_by_id.get(category.responsible_department_id)
-        content = " ".join(
-            part.strip()
-            for part in (
-                category.category,
-                category.subcategory,
-                category.description or "",
-                category.policy_note,
-                category.responsible_department,
-                department.service_scope if department else "",
-            )
-            if part and part.strip()
-        )
-        content_hash = hashlib.sha256(content.encode("utf-8")).hexdigest()
+        content = build_category_embedding_text(category, department)
+        content_hash = compute_content_hash(content)
         metadata = (content_hash, settings.embedding_model, "v1")
         if existing.get(category.category_id) == metadata:
             continue
@@ -550,6 +539,59 @@ def get_department_management(
         monthly_trends=trends,
         categories=categories,
     )
+
+
+class DepartmentCreateRequest(BaseModel):
+    department_id: str = Field(min_length=2, max_length=16)
+    department_name: str = Field(min_length=2, max_length=160)
+    service_scope: str = Field(min_length=2, max_length=2000)
+    jurisdiction_type: str = Field(default="DISTRICT", min_length=2, max_length=64)
+    jurisdiction_talukas: list[str] = Field(default_factory=list)
+    contact_email_demo: str = Field(min_length=3, max_length=160)
+    contact_channel: str = Field(default="Portal", min_length=2, max_length=80)
+    notes: str | None = Field(default=None, max_length=2000)
+
+
+@router.post("/departments", response_model=DepartmentRecord, status_code=201)
+def create_department(
+    req: DepartmentCreateRequest,
+    db: Session = Depends(get_db),
+    admin: AuthenticatedUser = Depends(require_roles("ADMIN")),
+) -> DepartmentRecord:
+    dept_id = req.department_id.strip().upper()
+    if db.get(Department, dept_id) is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Department ID '{dept_id}' already exists.",
+        )
+    talukas = [t.strip() for t in req.jurisdiction_talukas if t.strip()]
+    dept = Department(
+        department_id=dept_id,
+        scope_id="district_nanded_demo",
+        department_name=req.department_name.strip(),
+        service_scope=req.service_scope.strip(),
+        jurisdiction_type=req.jurisdiction_type.strip().upper(),
+        jurisdiction_mapping=", ".join(talukas) if talukas else "District-wide",
+        jurisdiction_talukas=talukas,
+        contact_email_demo=req.contact_email_demo.strip(),
+        contact_channel=req.contact_channel.strip(),
+        mock_webhook_id=f"MOCK-WEBHOOK-{dept_id}",
+        is_real_contact=False,
+        notes=req.notes.strip() if req.notes else None,
+    )
+    db.add(dept)
+    db.add(
+        AuditLog(
+            actor="HUMAN_OFFICER",
+            actor_user_id=admin.id,
+            action_type="DEPARTMENT_CREATED",
+            affected_record=dept_id,
+            reasoning_summary=f"Admin {admin.email} created new department {dept_id} ({dept.department_name}).",
+        )
+    )
+    db.commit()
+    db.refresh(dept)
+    return SqlAlchemyDepartmentDirectoryPort._to_record(dept)
 
 
 @router.patch("/departments/{department_id}", response_model=DepartmentRecord)

@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import BackendSettings
 from app.repositories.ai_ports import (
+    PgCategorySearchPort,
     PgVectorSearchPort,
     SqlAlchemyActionDispatcherPort,
     SqlAlchemyCategoryCatalogPort,
@@ -101,5 +102,6 @@ def build_ai_engine(session: Session, settings: BackendSettings) -> SamadhanAIEn
             session, allow_real_external_dispatch=settings.allow_real_external_dispatch
         ),
         encoder=get_shared_encoder(settings),
+        category_search_port=PgCategorySearchPort(session, commit_on_upsert=False),
         checkpointer=get_checkpointer(settings),
     )

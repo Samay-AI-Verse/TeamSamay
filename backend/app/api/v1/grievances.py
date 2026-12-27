@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import logging
+import time
 import uuid
 from typing import Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from fastapi.responses import FileResponse
+from starlette.concurrency import run_in_threadpool
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
@@ -32,6 +35,7 @@ from database.schema import Grievance
 from samadhan_ai.contracts import SimilarCaseMatch
 
 router = APIRouter(prefix="/grievances", tags=["Grievances"])
+logger = logging.getLogger(__name__)
 
 
 @router.post("/intake-draft", response_model=IntakeDraftResponse)
@@ -69,7 +73,9 @@ async def create_intake_draft(
         )
 
     safe_mode = "locked" if language_mode == "locked" else "auto"
-    return grievance_service.create_intake_draft(
+    started_at = time.monotonic()
+    response = await run_in_threadpool(
+        grievance_service.create_intake_draft,
         session=db,
         actor=actor,
         settings=settings,
@@ -84,6 +90,12 @@ async def create_intake_draft(
         language_mode=safe_mode,
         draft_id=draft_id,
     )
+    logger.info(
+        "intake_request_timing role=%s duration_ms=%.1f",
+        actor.role,
+        (time.monotonic() - started_at) * 1000,
+    )
+    return response
 
 
 @router.get("/drafts/active", response_model=IntakeDraftResponse | None)

@@ -458,3 +458,83 @@ def test_whatsapp_link_code_endpoint_is_authenticated_and_returns_short_lived_co
 
     second_response = client.post("/api/v1/communications/whatsapp/link-code")
     assert second_response.status_code == 429
+
+
+def test_whatsapp_interactive_reply_buttons_and_long_text_fallback(
+    db_session_factory,
+    monkeypatch,
+) -> None:
+    from app.services import notification_service
+    from database.schema import NotificationDelivery
+
+    settings = BackendSettings(
+        app_env="test",
+        sync_database_url="sqlite:///:memory:",
+        whatsapp_access_token="mock-access-token",
+        whatsapp_phone_number_id="999888777",
+        whatsapp_graph_api_version="v23.0",
+    )
+
+    sent_payloads: list[dict] = []
+
+    class _FakeResponse:
+        def raise_for_status(self) -> None:
+            return None
+
+        def json(self) -> dict:
+            return {"messages": [{"id": "wamid.out-1"}]}
+
+    class _FakeClient:
+        def __init__(self, timeout: int = 15) -> None:
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def post(self, url: str, headers: dict, json: dict):
+            sent_payloads.append(json)
+            return _FakeResponse()
+
+    monkeypatch.setattr(notification_service.httpx, "Client", _FakeClient)
+
+    db = db_session_factory()
+    try:
+        notification_service.queue_whatsapp_reply(
+            db,
+            event_id="evt-btn-1",
+            recipient="919876543210",
+            text="Please confirm your complaint submission.",
+            buttons=[
+                {"id": "Yes", "title": "Yes"},
+                {"id": "Edit", "title": "Edit"},
+                {"id": "CANCEL", "title": "CANCEL"},
+                {"id": "EXTRA", "title": "Ignored"},
+            ],
+        )
+        notification_service.queue_whatsapp_reply(
+            db,
+            event_id="evt-long-1",
+            recipient="919876543210",
+            text="x" * 1200,
+            buttons=[{"id": "STATUS", "title": "STATUS"}],
+        )
+        db.commit()
+
+        d_btn = db.query(NotificationDelivery).filter_by(event_key="whatsapp-reply:evt-btn-1").one()
+        d_long = db.query(NotificationDelivery).filter_by(event_key="whatsapp-reply:evt-long-1").one()
+
+        assert len(d_btn.payload["buttons"]) == 3
+        assert "buttons" not in d_long.payload
+
+        notification_service._send_whatsapp(settings, d_btn)
+        notification_service._send_whatsapp(settings, d_long)
+    finally:
+        db.close()
+
+    assert sent_payloads[0]["type"] == "interactive"
+    assert sent_payloads[0]["interactive"]["type"] == "button"
+    assert len(sent_payloads[0]["interactive"]["action"]["buttons"]) == 3
+    assert sent_payloads[1]["type"] == "text"

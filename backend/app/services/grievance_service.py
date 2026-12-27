@@ -278,7 +278,7 @@ def create_intake_draft(
         if existing_draft is not None:
             existing_draft.status = "CANCELLED"
             existing_draft.conversation_history = updated_history
-            session.commit()
+        session.commit()
         return IntakeDraftResponse(
             draft_id=None,
             model_used=draft_out.model_used,
@@ -295,13 +295,13 @@ def create_intake_draft(
         attachments: list[AttachmentItem] = []
         if existing_draft is not None:
             existing_draft.conversation_history = updated_history
-            session.commit()
             attachments = [
                 _attachment_to_item(a)
                 for a in session.scalars(
                     select(GrievanceAttachment).where(GrievanceAttachment.draft_id == existing_draft.id)
                 ).all()
             ]
+        session.commit()
         return IntakeDraftResponse(
             draft_id=existing_draft.id if existing_draft else None,
             model_used=draft_out.model_used,
