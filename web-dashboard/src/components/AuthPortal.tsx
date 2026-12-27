@@ -179,7 +179,7 @@ export function AuthPortal() {
           fullName: params.get("google_name") || "",
         })
       );
-      router.replace("/register");
+      router.replace("/register?role=CITIZEN&source=google");
     }
   }, [router, setSession]);
 
@@ -461,7 +461,7 @@ export function AuthPortal() {
                   <div>
                     <span>{notice}</span>
                     {hasPendingGoogleRegistration && (
-                      <Link href="/register" className="ml-1 font-semibold text-[#b95c2b] hover:underline">
+                      <Link href="/register?role=CITIZEN&source=google" className="ml-1 font-semibold text-[#b95c2b] hover:underline">
                         Continue setup
                       </Link>
                     )}
