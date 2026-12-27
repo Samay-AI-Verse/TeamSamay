@@ -361,10 +361,22 @@ def _handle_message(
         contact.onboarding_state = "OPTED_OUT"
         return "WhatsApp messages are turned off. Send AGREE any time to opt in again.", _BTN_OPTIN
     if upper in {"HELP", "MENU"}:
+        if contact.whatsapp_opted_in and contact.user_id is not None:
+            name = contact.display_name or "Citizen"
+            return (
+                f"Namaste {name}! 👋 Here is how I can help you:\n"
+                "• Describe any civic issue (e.g. water, road, electricity) + area to file a complaint.\n"
+                "• Send *STATUS* to view your complaints.\n"
+                "• Send *TRACK <ID>* for details of a specific complaint.\n"
+                "• Send *CANCEL* to cancel your current draft.\n"
+                "• Send *STOP* to turn off WhatsApp messages.",
+                _BTN_MENU,
+            )
         return (
-            "SamadhanSetu: send AGREE to enable this WhatsApp service. Then share your name and describe "
-            "the issue. Send STATUS or TRACK <tracking-code> for your own complaint updates. Send STOP to opt out.",
-            _BTN_MENU if contact.whatsapp_opted_in else _BTN_OPTIN,
+            "Welcome to SamadhanSetu! 👋\n"
+            "Tap *AGREE* to enable WhatsApp grievance filing & status updates.\n"
+            "Send *STOP* anytime to opt out.",
+            _BTN_OPTIN,
         )
     if contact.onboarding_state == "BLOCKED":
         return (
