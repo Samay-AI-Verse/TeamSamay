@@ -79,6 +79,7 @@ export function AdminShell({
 
   const [mobileMenuOpen,  setMobileMenuOpen]  = useState(false);
   const [notifPanelOpen,  setNotifPanelOpen]  = useState(false);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
 
   /* ── Department name ── */
   const deptQ = useQuery({
@@ -241,28 +242,28 @@ export function AdminShell({
             );
           })}
 
-          {/* Notifications in sidebar */}
+          {/* Notifications full-page link in sidebar */}
           {(user.role === "DEPARTMENT" || user.role === "OFFICER" || user.role === "ADMIN") && (
-            <button
-              suppressHydrationWarning
-              type="button"
+            <Link
+              href="/admin/notifications"
               title="Notifications"
-              onClick={() => {
-                setNotifPanelOpen((p) => !p);
-                setMobileMenuOpen(false);
-              }}
+              onClick={() => setMobileMenuOpen(false)}
               className={`relative flex items-center rounded-[10px] text-[13px] font-medium transition-colors ${
                 !isMobile && isExpandedSidebar
                   ? "h-10 w-10 justify-center"
                   : "w-full justify-between px-3 py-2"
               } ${
-                notifPanelOpen
+                pathname === "/admin/notifications"
                   ? "bg-[#352f29] text-[#f4b692]"
                   : "text-[#b6afa5] hover:bg-white/[0.05] hover:text-[#f3efe8]"
               }`}
             >
               <span className="flex items-center gap-2.5 truncate">
-                <Bell className={`h-4 w-4 shrink-0 ${notifPanelOpen ? "text-[#cf6d39]" : "text-[#8e887f]"}`} />
+                <Bell
+                  className={`h-4 w-4 shrink-0 ${
+                    pathname === "/admin/notifications" ? "text-[#cf6d39]" : "text-[#8e887f]"
+                  }`}
+                />
                 {(!isExpandedSidebar || isMobile) && <span className="truncate">Notifications</span>}
               </span>
               {unreadCount > 0 &&
@@ -273,48 +274,78 @@ export function AdminShell({
                 ) : (
                   <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[#cf6d39]" />
                 ))}
-            </button>
+            </Link>
           )}
         </nav>
 
-        {/* Bottom User Area */}
+        {/* Bottom User Profile Trigger + Click Popover (Email & Sign out inside) */}
         <div
-          className={`mt-auto space-y-2 border-t border-white/[0.07] py-3.5 ${
-            !isMobile && isExpandedSidebar ? "flex flex-col items-center px-2" : "px-3"
+          className={`relative mt-auto border-t border-white/[0.07] py-3 ${
+            !isMobile && isExpandedSidebar ? "flex justify-center px-2" : "px-2.5"
           }`}
         >
-          {(!isExpandedSidebar || isMobile) && (
-            <>
-              <div className="flex items-center gap-2.5 px-1" title={user.full_name}>
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#3a3530] text-[11px] font-bold text-[#f3efe8]">
+          {profileMenuOpen && (
+            <div
+              className={`absolute bottom-full z-50 mb-2 w-[236px] rounded-2xl border border-white/10 bg-[#1a1916] p-3.5 text-[#e8e3da] shadow-2xl ${
+                !isMobile && isExpandedSidebar ? "left-2" : "left-2.5 right-2.5 w-auto"
+              }`}
+            >
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#cf6d39] text-xs font-bold text-white">
                   {getInitials(user.full_name)}
                 </span>
-                <span className="min-w-0">
-                  <span className="block truncate text-xs font-medium text-[#e8e3da]">
-                    {user.full_name.split(/\s+/).slice(0, 2).join(" ")}
-                  </span>
-                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-bold text-white">{user.full_name}</p>
+                  <p className="truncate text-[10px] uppercase tracking-wider text-[#f2aa82]">
+                    {user.role}
+                  </p>
+                </div>
               </div>
-              <div className="flex items-center gap-2 rounded-lg border border-white/[0.08] bg-[#1c1a18] px-2.5 py-1.5 text-[10px] text-[#a8a29e]">
-                <Mail className="h-3 w-3 shrink-0" />
+              <div className="mt-3 flex items-center gap-2 rounded-lg bg-white/[0.06] px-2.5 py-2 text-[11px] text-[#c7c0b6]">
+                <Mail className="h-3.5 w-3.5 shrink-0 text-[#8e887f]" />
                 <span className="truncate">{user.email}</span>
               </div>
-            </>
+              <button
+                suppressHydrationWarning
+                type="button"
+                onClick={() => {
+                  setProfileMenuOpen(false);
+                  logout();
+                  router.push("/login");
+                }}
+                className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-xl bg-white/[0.08] py-2 text-xs font-semibold text-white transition hover:bg-[#cf6d39]"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                Sign out
+              </button>
+            </div>
           )}
+
           <button
             suppressHydrationWarning
             type="button"
-            title="Sign out"
-            onClick={() => {
-              logout();
-              router.push("/login");
-            }}
-            className={`flex items-center justify-center rounded-lg border border-white/[0.1] bg-[#1c1a18] text-xs font-semibold text-[#d6d1c8] transition-colors hover:border-[#cf6d39]/50 hover:bg-[#352f29] hover:text-[#f2aa82] ${
-              !isMobile && isExpandedSidebar ? "h-9 w-9" : "w-full gap-2 py-2"
+            title={user.full_name}
+            onClick={() => setProfileMenuOpen((p) => !p)}
+            className={`flex items-center rounded-xl transition hover:bg-white/[0.06] ${
+              !isMobile && isExpandedSidebar
+                ? "h-10 w-10 justify-center"
+                : "w-full gap-2.5 px-2 py-2 text-left"
             }`}
           >
-            <LogOut className="h-3.5 w-3.5 shrink-0" />
-            {(!isExpandedSidebar || isMobile) && <span>Sign out</span>}
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#3a3530] text-[11px] font-bold text-[#f3efe8]">
+              {getInitials(user.full_name)}
+            </span>
+            {(!isExpandedSidebar || isMobile) && (
+              <>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-xs font-semibold text-[#e8e3da]">
+                    {user.full_name.split(/\s+/).slice(0, 2).join(" ")}
+                  </span>
+                  <span className="block truncate text-[10px] text-[#8e887f]">{user.role}</span>
+                </span>
+                <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#8e887f]" />
+              </>
+            )}
           </button>
         </div>
       </div>

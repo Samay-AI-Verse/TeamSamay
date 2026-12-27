@@ -336,6 +336,20 @@ export const api = {
     apiFetch<DepartmentManagementSummary[]>("/departments/management"),
   getDepartmentManagement: (departmentId: string) =>
     apiFetch<DepartmentManagementDetail>(`/departments/${encodeURIComponent(departmentId)}/management`),
+  createDepartment: (body: {
+    department_id: string;
+    department_name: string;
+    service_scope: string;
+    jurisdiction_type?: string;
+    jurisdiction_talukas: string[];
+    contact_email_demo: string;
+    contact_channel?: string;
+    notes?: string;
+  }) =>
+    apiFetch<DepartmentRecord>("/departments", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
   updateDepartmentConfig: (
     departmentId: string,
     body: {

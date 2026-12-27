@@ -530,12 +530,12 @@ export default function AdminOverviewPage() {
             <div className="grid gap-4 lg:grid-cols-12">
               <div className="rounded-2xl border border-[#e5ded2] bg-white p-5 shadow-xs lg:col-span-7">
                 <div className="flex items-center justify-between pb-3">
-                  <h2 className="text-sm font-bold text-[#161614]">Taluka Hotspots</h2>
+                  <h2 className="text-sm font-bold text-[#161614]">Top Areas by Complaints</h2>
                   <Link
                     href="/admin/graph"
                     className="inline-flex items-center gap-1 text-xs font-semibold text-[#b95c2b] hover:underline"
                   >
-                    Incident Graph <ArrowRight className="h-3.5 w-3.5" />
+                    Complaint Map <ArrowRight className="h-3.5 w-3.5" />
                   </Link>
                 </div>
                 <table className="w-full border-collapse text-left text-xs">
@@ -564,7 +564,7 @@ export default function AdminOverviewPage() {
 
               <div className="rounded-2xl border border-[#e5ded2] bg-white p-5 shadow-xs lg:col-span-5">
                 <div className="flex items-center justify-between pb-3">
-                  <h2 className="text-sm font-bold text-[#161614]">Recent SLA Alerts</h2>
+                  <h2 className="text-sm font-bold text-[#161614]">Overdue Alerts</h2>
                   <span className="rounded-full bg-rose-50 px-2 py-0.5 font-mono text-[10px] font-bold text-rose-700">
                     {alertsQ.data?.length ?? 0}
                   </span>
