@@ -256,8 +256,14 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify({ decision }),
     }),
-  pendingOfficerRequests: () => apiFetch<OfficialAccountItem[]>("/auth/officer-requests"),
-  departmentOfficers: () => apiFetch<OfficerRosterItem[]>("/auth/officers"),
+  pendingOfficerRequests: (departmentId?: string) =>
+    apiFetch<OfficialAccountItem[]>(
+      departmentId ? `/auth/officer-requests?department_id=${encodeURIComponent(departmentId)}` : "/auth/officer-requests"
+    ),
+  departmentOfficers: (departmentId?: string) =>
+    apiFetch<OfficerRosterItem[]>(
+      departmentId ? `/auth/officers?department_id=${encodeURIComponent(departmentId)}` : "/auth/officers"
+    ),
   decideOfficerRequest: (id: string, decision: "APPROVE" | "REJECT") =>
     apiFetch<OfficialAccountItem>(`/auth/officer-requests/${id}`, {
       method: "PATCH",

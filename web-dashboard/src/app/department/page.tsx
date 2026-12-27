@@ -119,13 +119,13 @@ export default function DepartmentDashboardPage() {
 
   const officers = useQuery({
     queryKey: ["pending-officers"],
-    queryFn: api.pendingOfficerRequests,
+    queryFn: () => api.pendingOfficerRequests(),
     refetchInterval: 30_000,
   });
 
   const officerRoster = useQuery({
     queryKey: ["department-officers"],
-    queryFn: api.departmentOfficers,
+    queryFn: () => api.departmentOfficers(),
     refetchInterval: 30_000,
   });
 
