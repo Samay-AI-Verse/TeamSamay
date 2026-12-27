@@ -86,6 +86,18 @@ function statusPillMeta(status: string, sensitive: boolean): { label: string; cl
   };
 }
 
+function formatReasoningSummary(raw: string): string {
+  const txt = (raw || "").trim();
+  if (!txt) return "";
+  return txt
+    .replaceAll("VECTOR_RAG_UNAVAILABLE:HUMAN_VERIFICATION_RECOMMENDED", "Vector similarity check unavailable — queued for human verification.")
+    .replaceAll("VECTOR_RAG_UNAVAILABLE", "Vector similarity check unavailable")
+    .replaceAll("HUMAN_VERIFICATION_RECOMMENDED", "Human verification recommended")
+    .replaceAll("POLICY_SENSITIVE_HITL", "Sensitive case — routed for mandatory human review")
+    .replaceAll("LOW_CONFIDENCE_HITL", "Low AI confidence — routed for human review")
+    .replaceAll("DUPLICATE_CANDIDATE_FOUND", "Potential duplicate incident detected");
+}
+
 function edgeStroke(status: string, sensitive: boolean) {
   if (sensitive) return "#be123c";
   if (RESOLVED_STATUSES.has(status)) return "#15803d";
@@ -970,7 +982,7 @@ export function IncidentGraph({
               </button>
             </div>
 
-            <div className="flex-1 space-y-4 overflow-y-auto p-5 text-xs">
+            <div className="flex-1 space-y-4 overflow-y-auto overflow-x-hidden p-5 text-xs">
               <div className="flex flex-wrap items-center gap-2">
                 <StatusBadge status={selectedComplaint.status} />
                 <PriorityBadge priority={selectedComplaint.priority} />
@@ -978,41 +990,101 @@ export function IncidentGraph({
 
               {(selectedComplaint.sensitive || selectedComplaint.identity_hiding) && (
                 <div className="flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 font-medium text-rose-800">
-                  <ShieldAlert className="h-3.5 w-3.5" />
-                  Sensitive · Identity Protected
+                  <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
+                  <span>Sensitive · Identity Protected</span>
                 </div>
               )}
 
-              <p className="text-sm font-medium leading-relaxed text-[#1c1917]">
-                {detailQ.data?.complaint_text ||
-                  selectedComplaint.ai_summary ||
-                  "Standard grievance record."}
-              </p>
+              <div className="space-y-1.5 rounded-xl border border-[#eee8dc] bg-[#faf8f4] p-3">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-[#b95c2b]">
+                  AI Summary
+                </p>
+                <p className="break-words text-sm font-semibold leading-snug text-[#1c1917]">
+                  {selectedComplaint.ai_summary ||
+                    detailQ.data?.complaint_text ||
+                    "Standard grievance record."}
+                </p>
+                {detailQ.data?.complaint_text &&
+                  detailQ.data.complaint_text !== selectedComplaint.ai_summary && (
+                    <p className="break-words border-t border-[#e9e2d7] pt-1.5 text-[11px] leading-relaxed text-[#57534e]">
+                      <span className="font-semibold text-[#78716c]">Citizen report: </span>
+                      {detailQ.data.complaint_text}
+                    </p>
+                  )}
+              </div>
+
+              {/* Related / Potential Duplicate Tree (Vercel-style nested lines) */}
+              {(() => {
+                const related = filteredGrievances.filter(
+                  (g) =>
+                    g.id !== selectedComplaint.id &&
+                    g.department_id === selectedComplaint.department_id &&
+                    g.broad_location_taluka === selectedComplaint.broad_location_taluka &&
+                    g.category_id === selectedComplaint.category_id
+                );
+                if (related.length === 0) return null;
+                return (
+                  <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-amber-900">
+                        Same Area &amp; Category ({related.length + 1})
+                      </p>
+                      <span className="rounded-full bg-amber-200/80 px-2 py-0.5 text-[9px] font-bold text-amber-950">
+                        Grouped
+                      </span>
+                    </div>
+                    <div className="mt-2 ml-1.5 space-y-1.5 border-l-2 border-amber-300 pl-3">
+                      {related.slice(0, 4).map((item) => (
+                        <button
+                          key={item.id}
+                          suppressHydrationWarning
+                          type="button"
+                          onClick={() => setSelectedComplaint(item)}
+                          className="relative flex w-full items-center justify-between gap-2 rounded-lg border border-amber-200/80 bg-white px-2.5 py-1.5 text-left transition hover:border-[#cf6d39]"
+                        >
+                          <span className="absolute -left-3 top-1/2 h-0.5 w-3 bg-amber-300" />
+                          <span className="min-w-0">
+                            <span className="block truncate font-mono text-[10px] font-bold text-[#161614]">
+                              {item.tracking_code}
+                            </span>
+                            <span className="block truncate text-[10px] text-[#78716c]">
+                              {item.ai_summary || item.status}
+                            </span>
+                          </span>
+                          <span className="shrink-0 rounded-full border border-[#e5ded2] bg-[#faf8f4] px-2 py-0.5 text-[9px] font-semibold text-[#57534e]">
+                            {statusPillMeta(item.status, Boolean(item.sensitive)).label}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
 
               <dl className="space-y-2 border-t border-[#eee8dc] pt-3">
                 <div className="flex justify-between gap-2">
-                  <dt className="text-[#78716c]">Taluka</dt>
-                  <dd className="font-semibold text-[#161614]">
+                  <dt className="shrink-0 text-[#78716c]">Taluka</dt>
+                  <dd className="break-words text-right font-semibold text-[#161614]">
                     {selectedComplaint.broad_location_taluka}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <dt className="text-[#78716c]">Department</dt>
-                  <dd className="truncate font-semibold text-[#161614]">
+                  <dt className="shrink-0 text-[#78716c]">Department</dt>
+                  <dd className="break-words text-right font-semibold text-[#161614]">
                     {deptNameMap.get(selectedComplaint.department_id) ||
                       selectedComplaint.department_id}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <dt className="text-[#78716c]">Assigned To</dt>
-                  <dd className="font-semibold text-[#161614]">
+                  <dt className="shrink-0 text-[#78716c]">Assigned To</dt>
+                  <dd className="break-words text-right font-semibold text-[#161614]">
                     {detailQ.data?.grievance.assigned_to_label ||
                       selectedComplaint.assigned_to_label ||
                       "Department queue"}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <dt className="text-[#78716c]">SLA Due</dt>
+                  <dt className="shrink-0 text-[#78716c]">SLA Due</dt>
                   <dd className="font-mono font-semibold text-[#161614]">
                     {new Date(selectedComplaint.due_at).toLocaleDateString("en-IN")}
                   </dd>
@@ -1029,14 +1101,16 @@ export function IncidentGraph({
                 {detailQ.data && detailQ.data.audit_logs.length > 0 && (
                   <div className="space-y-2">
                     {detailQ.data.audit_logs.slice(0, 6).map((a) => (
-                      <div key={a.id} className="rounded-lg bg-[#f7f3ec] p-2.5">
+                      <div key={a.id} className="overflow-hidden rounded-lg bg-[#f7f3ec] p-2.5">
                         <div className="flex items-center justify-between gap-2 font-semibold text-[#161614]">
-                          <span>{a.action_type.replaceAll("_", " ")}</span>
-                          <span className="font-mono text-[10px] text-[#78716c]">
+                          <span className="min-w-0 truncate">{a.action_type.replaceAll("_", " ")}</span>
+                          <span className="shrink-0 font-mono text-[10px] text-[#78716c]">
                             {a.actor.replaceAll("_", " ")}
                           </span>
                         </div>
-                        <p className="mt-0.5 text-[11px] text-[#57534e]">{a.reasoning_summary}</p>
+                        <p className="mt-1 whitespace-normal [overflow-wrap:anywhere] text-[11px] leading-relaxed text-[#57534e]">
+                          {formatReasoningSummary(a.reasoning_summary)}
+                        </p>
                       </div>
                     ))}
                   </div>
