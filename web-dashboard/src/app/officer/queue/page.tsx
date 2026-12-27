@@ -78,10 +78,10 @@ function AllComplaintsContent() {
   const [priorityFilter, setPriorityFilter] = useState("");
   const [assignFilter, setAssignFilter] = useState<"" | "assigned" | "unassigned">("");
   const [slaFilter, setSlaFilter] = useState<"" | "overdue" | "ontrack">("");
-  const [dateFrom, setDateFrom] = useState("");
+  const [monthFilter, setMonthFilter] = useState("");
   const [sensitiveOnly, setSensitiveOnly] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const [sortBy, setSortBy] = useState<SortMode>("urgent");
+  const [sortBy, setSortBy] = useState<SortMode>("newest");
   const [page, setPage] = useState(1);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -201,9 +201,16 @@ function AllComplaintsContent() {
     return { total, active, resolved, critical, review, unassigned, reopened, byStatus };
   }, [allRows, nowMs]);
 
+  const availableMonths = useMemo(() => {
+    const set = new Set<string>();
+    allRows.forEach((g) => {
+      if (g.created_at && g.created_at.length >= 7) set.add(g.created_at.slice(0, 7));
+    });
+    return Array.from(set).sort().reverse();
+  }, [allRows]);
+
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    const fromMs = dateFrom ? new Date(dateFrom).getTime() : null;
 
     const rows = allRows.filter((g) => {
       const overdue = !RESOLVED_STATUSES.has(g.status) && new Date(g.due_at).getTime() < nowMs;
@@ -227,7 +234,7 @@ function AllComplaintsContent() {
       if (slaFilter === "overdue" && !overdue) return false;
       if (slaFilter === "ontrack" && (overdue || RESOLVED_STATUSES.has(g.status))) return false;
       if (sensitiveOnly && !(g.sensitive || g.identity_hiding)) return false;
-      if (fromMs && new Date(g.created_at).getTime() < fromMs) return false;
+      if (monthFilter && !(g.created_at || "").startsWith(monthFilter)) return false;
 
       if (q) {
         const dName = (deptNameMap.get(g.department_id) || "").toLowerCase();
@@ -278,7 +285,7 @@ function AllComplaintsContent() {
     assignFilter,
     slaFilter,
     sensitiveOnly,
-    dateFrom,
+    monthFilter,
     searchQuery,
     sortBy,
     deptNameMap,
@@ -297,7 +304,7 @@ function AllComplaintsContent() {
       priorityFilter ||
       assignFilter ||
       slaFilter ||
-      dateFrom ||
+      monthFilter ||
       sensitiveOnly ||
       searchQuery
   );
@@ -310,7 +317,7 @@ function AllComplaintsContent() {
     setPriorityFilter("");
     setAssignFilter("");
     setSlaFilter("");
-    setDateFrom("");
+    setMonthFilter("");
     setSensitiveOnly(false);
     setSearchQuery("");
     setPage(1);
@@ -531,43 +538,20 @@ function AllComplaintsContent() {
 
             <select
               suppressHydrationWarning
-              value={assignFilter}
+              value={monthFilter}
               onChange={(e) => {
-                setAssignFilter(e.target.value as typeof assignFilter);
+                setMonthFilter(e.target.value);
                 setPage(1);
               }}
               className="rounded-full border border-[#d6cfc2] bg-[#faf8f4] px-3 py-1.5 text-xs font-medium text-[#292524]"
             >
-              <option value="">All Assignment</option>
-              <option value="assigned">Assigned</option>
-              <option value="unassigned">Unassigned</option>
+              <option value="">All Months</option>
+              {availableMonths.map((m) => (
+                <option key={m} value={m}>
+                  {new Date(`${m}-01`).toLocaleDateString("en-IN", { month: "short", year: "numeric" })}
+                </option>
+              ))}
             </select>
-
-            <select
-              suppressHydrationWarning
-              value={slaFilter}
-              onChange={(e) => {
-                setSlaFilter(e.target.value as typeof slaFilter);
-                setPage(1);
-              }}
-              className="rounded-full border border-[#d6cfc2] bg-[#faf8f4] px-3 py-1.5 text-xs font-medium text-[#292524]"
-            >
-              <option value="">All SLA</option>
-              <option value="overdue">Overdue</option>
-              <option value="ontrack">On Track</option>
-            </select>
-
-            <input
-              suppressHydrationWarning
-              type="date"
-              value={dateFrom}
-              onChange={(e) => {
-                setDateFrom(e.target.value);
-                setPage(1);
-              }}
-              title="From date"
-              className="rounded-full border border-[#d6cfc2] bg-[#faf8f4] px-3 py-1.5 text-xs text-[#292524]"
-            />
 
             <select
               suppressHydrationWarning
@@ -575,11 +559,11 @@ function AllComplaintsContent() {
               onChange={(e) => setSortBy(e.target.value as SortMode)}
               className="rounded-full border border-[#d6cfc2] bg-[#faf8f4] px-3 py-1.5 text-xs font-semibold text-[#292524]"
             >
-              <option value="urgent">Sort: Urgent First</option>
-              <option value="newest">Sort: Newest</option>
-              <option value="oldest">Sort: Oldest</option>
-              <option value="priority">Sort: Priority</option>
-              <option value="sla">Sort: SLA Due Soon</option>
+              <option value="newest">Most Recent</option>
+              <option value="urgent">Urgent First</option>
+              <option value="priority">Highest Priority</option>
+              <option value="sla">Due Soonest</option>
+              <option value="oldest">Oldest First</option>
             </select>
           </div>
 
@@ -618,41 +602,42 @@ function AllComplaintsContent() {
           </div>
         </div>
 
-        {/* 5. Main Complaint Table (9 clean columns) */}
+        {/* 5. Main Complaint Table (clean fit — no clipped right column!) */}
         <div className="overflow-hidden rounded-2xl border border-[#e5ded2] bg-white shadow-xs">
           <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-xs">
+            <table className="w-full table-auto border-collapse text-left text-xs">
               <thead>
                 <tr className="border-b border-[#ece5d8] bg-[#faf8f4] text-[10px] font-bold uppercase tracking-wider text-[#78716c]">
-                  <th className="px-4 py-3">Complaint ID</th>
-                  <th className="px-4 py-3">Summary</th>
-                  <th className="px-4 py-3">Taluka</th>
-                  <th className="px-4 py-3">Department</th>
-                  <th className="px-4 py-3">Priority</th>
-                  <th className="px-4 py-3">SLA Status</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3">Assigned</th>
-                  <th className="px-4 py-3 text-right">Action</th>
+                  <th className="px-3 py-2.5">Ticket</th>
+                  <th className="px-3 py-2.5">Issue</th>
+                  <th className="px-3 py-2.5">Area</th>
+                  <th className="px-3 py-2.5">Department</th>
+                  <th className="px-3 py-2.5">Priority</th>
+                  <th className="px-3 py-2.5">Due</th>
+                  <th className="px-3 py-2.5">Status</th>
+                  <th className="px-3 py-2.5 text-right">Open</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#f2ece2]">
                 {listQ.isLoading && (
                   <tr>
-                    <td colSpan={9} className="px-4 py-12 text-center text-[#78716c]">
+                    <td colSpan={8} className="px-4 py-12 text-center text-[#78716c]">
                       Loading complaints…
                     </td>
                   </tr>
                 )}
                 {!listQ.isLoading && pageRows.length === 0 && (
                   <tr>
-                    <td colSpan={9} className="px-4 py-12 text-center text-[#78716c]">
+                    <td colSpan={8} className="px-4 py-12 text-center text-[#78716c]">
                       No complaints match your current filters.
                     </td>
                   </tr>
                 )}
                 {pageRows.map((g) => {
                   const sla = formatSlaLabel(g.due_at, g.status, nowMs);
-                  const lowConf = g.ai_confidence !== null && g.ai_confidence < 0.7;
+                  const isNew =
+                    !RESOLVED_STATUSES.has(g.status) &&
+                    nowMs - new Date(g.created_at).getTime() < 24 * 3_600_000;
                   return (
                     <tr
                       key={g.id}
@@ -664,48 +649,43 @@ function AllComplaintsContent() {
                       }}
                       className="cursor-pointer transition hover:bg-[#fdf9f4]"
                     >
-                      <td className="whitespace-nowrap px-4 py-3">
+                      <td className="whitespace-nowrap px-3 py-2.5">
                         <div className="flex items-center gap-1.5">
                           <span className="font-mono font-bold text-[#161614]">
                             {g.tracking_code}
                           </span>
+                          {isNew && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[9px] font-bold text-emerald-800">
+                              <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
+                              NEW
+                            </span>
+                          )}
                           {(g.sensitive || g.identity_hiding) && (
                             <ShieldAlert className="h-3.5 w-3.5 text-rose-600" />
                           )}
-                          {lowConf && (
-                            <span
-                              title={`Low AI confidence (${Math.round((g.ai_confidence || 0) * 100)}%)`}
-                              className="rounded bg-amber-100 px-1 py-0.5 text-[9px] font-bold text-amber-800"
-                            >
-                              LOW AI
-                            </span>
-                          )}
                         </div>
                       </td>
-                      <td className="max-w-[240px] truncate px-4 py-3 font-medium text-[#1c1917]">
+                      <td className="max-w-[200px] truncate px-3 py-2.5 font-medium text-[#1c1917]">
                         {g.ai_summary || g.category_id}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-[#57534e]">
+                      <td className="whitespace-nowrap px-3 py-2.5 text-[#57534e]">
                         {g.broad_location_taluka}
                       </td>
-                      <td className="max-w-[160px] truncate px-4 py-3 text-[#44403c]">
+                      <td className="max-w-[140px] truncate px-3 py-2.5 text-[#44403c]">
                         {deptNameMap.get(g.department_id) || g.department_id}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3">
+                      <td className="whitespace-nowrap px-3 py-2.5">
                         <PriorityBadge priority={g.priority} />
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3">
-                        <span className={`rounded-full px-2.5 py-0.5 font-mono text-[10px] font-semibold ${sla.cls}`}>
+                      <td className="whitespace-nowrap px-3 py-2.5">
+                        <span className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold ${sla.cls}`}>
                           {sla.text}
                         </span>
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3">
+                      <td className="whitespace-nowrap px-3 py-2.5">
                         <StatusBadge status={g.status} />
                       </td>
-                      <td className="max-w-[130px] truncate px-4 py-3 text-[#57534e]">
-                        {g.assigned_to_label || "Unassigned"}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right">
+                      <td className="whitespace-nowrap px-3 py-2.5 text-right">
                         <button
                           suppressHydrationWarning
                           type="button"

@@ -43,6 +43,49 @@ function statusDot(status: string, sensitive: boolean) {
   return "bg-slate-500";
 }
 
+function statusPillMeta(status: string, sensitive: boolean): { label: string; className: string } {
+  if (sensitive) {
+    return {
+      label: "Sensitive",
+      className: "border-rose-200 bg-rose-100/90 text-rose-800",
+    };
+  }
+  if (status === "Resolved") {
+    return {
+      label: "Resolved",
+      className: "border-emerald-200 bg-emerald-100/90 text-emerald-800",
+    };
+  }
+  if (status === "Closed") {
+    return {
+      label: "Completed",
+      className: "border-teal-200 bg-teal-100/90 text-teal-800",
+    };
+  }
+  if (status === "In Progress") {
+    return {
+      label: "In Progress",
+      className: "border-blue-200 bg-blue-100/90 text-blue-800",
+    };
+  }
+  if (status === "Pending Human Review") {
+    return {
+      label: "Pending Review",
+      className: "border-[#cf6d39]/30 bg-[#f9e7dc] text-[#9a461c]",
+    };
+  }
+  if (status === "Reopened") {
+    return {
+      label: "Reopened",
+      className: "border-red-200 bg-red-100/90 text-red-800",
+    };
+  }
+  return {
+    label: status || "Open",
+    className: "border-[#d8d0c2] bg-[#f3efe8] text-[#57534e]",
+  };
+}
+
 function edgeStroke(status: string, sensitive: boolean) {
   if (sensitive) return "#be123c";
   if (RESOLVED_STATUSES.has(status)) return "#15803d";
@@ -72,7 +115,7 @@ export function IncidentGraph({
   const [statusFilter, setStatusFilter] = useState("");
   const [priorityFilter, setPriorityFilter] = useState("");
 
-  // Isolated Viewport Pan & Zoom (smooth, gentle, never zooms sidebar/page)
+  // Isolated Viewport Pan & Zoom (smooth, bounded so flowchart never disappears off-screen)
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const [zoom, setZoom] = useState(0.92);
   const [pan, setPan] = useState({ x: 24, y: 20 });
@@ -84,6 +127,54 @@ export function IncidentGraph({
     origX: number;
     origY: number;
   }>({ active: false, startX: 0, startY: 0, origX: 0, origY: 0 });
+  const worldSizeRef = useRef({ w: 634, h: 540 });
+  const zoomRef = useRef(zoom);
+  zoomRef.current = zoom;
+
+  const clampPan = (
+    nextPan: { x: number; y: number },
+    nextZoom: number,
+    nextWorldW = worldSizeRef.current.w,
+    nextWorldH = worldSizeRef.current.h
+  ) => {
+    const el = viewportRef.current;
+    if (!el) return nextPan;
+    const vw = el.clientWidth;
+    const vh = el.clientHeight;
+    const scaledW = nextWorldW * nextZoom;
+    const scaledH = nextWorldH * nextZoom;
+    const padX = 80;
+    const padY = 64;
+
+    const minX = scaledW <= vw ? Math.min(24, vw - scaledW - 24) : vw - scaledW - padX;
+    const maxX = scaledW <= vw ? Math.max(vw - scaledW - 24, 24) : padX;
+    const minY = scaledH <= vh ? Math.min(20, vh - scaledH - 20) : vh - scaledH - padY;
+    const maxY = scaledH <= vh ? Math.max(vh - scaledH - 20, 20) : padY;
+
+    return {
+      x: Math.round(Math.min(maxX, Math.max(minX, nextPan.x))),
+      y: Math.round(Math.min(maxY, Math.max(minY, nextPan.y))),
+    };
+  };
+
+  const zoomAt = (nextZoomRaw: number, anchorX?: number, anchorY?: number) => {
+    const el = viewportRef.current;
+    const clampedZoom = Math.min(1.45, Math.max(0.55, Number(nextZoomRaw.toFixed(3))));
+    const prevZoom = zoomRef.current;
+    if (clampedZoom === prevZoom) return;
+    setZoom(clampedZoom);
+    setPan((p) => {
+      if (!el) return p;
+      const cx = anchorX ?? el.clientWidth / 2;
+      const cy = anchorY ?? el.clientHeight / 2;
+      const ratio = clampedZoom / prevZoom;
+      const next = {
+        x: cx - (cx - p.x) * ratio,
+        y: cy - (cy - p.y) * ratio,
+      };
+      return clampPan(next, clampedZoom);
+    });
+  };
 
   useEffect(() => {
     const el = viewportRef.current;
@@ -92,15 +183,21 @@ export function IncidentGraph({
       e.preventDefault();
       e.stopPropagation();
       if (e.ctrlKey || e.metaKey) {
-        // Gentle, smooth zoom (proportional & clamped)
-        const step = -Math.sign(e.deltaY) * Math.min(0.04, Math.abs(e.deltaY) * 0.0008);
-        setZoom((z) => Math.min(1.5, Math.max(0.5, Number((z + step).toFixed(3)))));
+        // Gentle, smooth zoom anchored to cursor position (clamped to keep graph visible)
+        const rect = el.getBoundingClientRect();
+        const step = -Math.sign(e.deltaY) * Math.min(0.05, Math.abs(e.deltaY) * 0.001);
+        zoomAt(zoomRef.current + step, e.clientX - rect.left, e.clientY - rect.top);
       } else {
-        // Smooth pan on normal wheel / trackpad scroll
-        setPan((p) => ({
-          x: p.x - e.deltaX * 0.55,
-          y: p.y - e.deltaY * 0.55,
-        }));
+        // Smooth bounded pan on normal wheel / trackpad scroll
+        setPan((p) =>
+          clampPan(
+            {
+              x: p.x - e.deltaX * 0.55,
+              y: p.y - e.deltaY * 0.55,
+            },
+            zoomRef.current
+          )
+        );
       }
     };
     el.addEventListener("wheel", onWheel, { passive: false });
@@ -253,21 +350,77 @@ export function IncidentGraph({
   );
   const activeTalukaCenterY = TOP_PAD + activeTalukaIdx * (NODE_H_T + GAP_T) + NODE_H_T / 2;
 
+  // Center Departments column directly beside the SELECTED Taluka (so Umri's departments appear right next to Umri!)
+  const deptStartY = selectedTaluka
+    ? Math.max(TOP_PAD, Math.min(worldH - deptHeight - TOP_PAD, activeTalukaCenterY - deptHeight / 2))
+    : TOP_PAD;
+
   const activeDeptIdx = Math.max(
     0,
     deptNodes.findIndex((d) => d.deptId === selectedDeptId)
   );
-  const activeDeptCenterY = TOP_PAD + activeDeptIdx * (NODE_H_D + GAP_D) + NODE_H_D / 2;
+  const activeDeptCenterY = deptStartY + activeDeptIdx * (NODE_H_D + GAP_D) + NODE_H_D / 2;
+
+  // Center Complaints column directly beside the SELECTED Department!
+  const compStartY = selectedDeptId
+    ? Math.max(TOP_PAD, Math.min(worldH - compHeight - TOP_PAD, activeDeptCenterY - compHeight / 2))
+    : TOP_PAD;
 
   const bezier = (x1: number, y1: number, x2: number, y2: number) => {
     const dx = Math.max(48, (x2 - x1) * 0.52);
     return `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
   };
 
+  // Keep ref synced with latest world size for wheel/drag clamping
+  worldSizeRef.current = { w: worldW, h: worldH };
+
+  // Re-clamp / gently frame the graph whenever the drill-down level shrinks or expands
+  useEffect(() => {
+    const el = viewportRef.current;
+    if (!el) return;
+    const vw = el.clientWidth;
+    if (selectedTaluka && selectedDeptId) {
+      // Shift view smoothly to reveal Complaints column without losing Departments
+      const targetZoom = Math.min(0.92, Math.max(0.65, Number(((vw - 64) / (COL4_X + COL4_W - COL2_X + 60)).toFixed(2))));
+      setZoom(targetZoom);
+      setPan(
+        clampPan(
+          { x: Math.round(28 - COL2_X * targetZoom), y: Math.round(16 - Math.max(0, Math.min(deptStartY, compStartY) - 42) * targetZoom) },
+          targetZoom,
+          worldW,
+          worldH
+        )
+      );
+    } else if (selectedTaluka) {
+      const targetZoom = Math.min(0.95, Math.max(0.68, Number(((vw - 48) / worldW).toFixed(2))));
+      setZoom(targetZoom);
+      setPan(clampPan({ x: 24, y: 16 }, targetZoom, worldW, worldH));
+    } else {
+      const targetZoom = Math.min(0.95, Math.max(0.75, Number(((vw - 48) / Math.max(worldW, 600)).toFixed(2))));
+      setZoom(targetZoom);
+      setPan(clampPan({ x: 24, y: 16 }, targetZoom, worldW, worldH));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedTaluka, selectedDeptId, districtExpanded]);
+
+  // Also ensure pan stays inside bounds when filters change node counts/heights
+  useEffect(() => {
+    setPan((p) => clampPan(p, zoomRef.current, worldW, worldH));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [worldW, worldH]);
+
   const handleBack = () => {
-    if (selectedComplaint) setSelectedComplaint(null);
-    else if (selectedDeptId) setSelectedDeptId(null);
-    else if (selectedTaluka) setSelectedTaluka(null);
+    if (selectedComplaint) {
+      setSelectedComplaint(null);
+      return;
+    }
+    if (selectedDeptId) {
+      setSelectedDeptId(null);
+      return;
+    }
+    if (selectedTaluka) {
+      setSelectedTaluka(null);
+    }
   };
 
   const handleReset = () => {
@@ -279,7 +432,7 @@ export function IncidentGraph({
     setStatusFilter("");
     setPriorityFilter("");
     setZoom(0.92);
-    setPan({ x: 24, y: 20 });
+    setPan({ x: 24, y: 16 });
   };
 
   const handleFit = () => {
@@ -287,8 +440,9 @@ export function IncidentGraph({
     if (!el) return;
     const fitW = (el.clientWidth - 48) / worldW;
     const fitH = (el.clientHeight - 48) / Math.min(worldH, 680);
-    setZoom(Math.min(1.05, Math.max(0.55, Number(Math.min(fitW, fitH).toFixed(2)))));
-    setPan({ x: 24, y: 16 });
+    const nextZoom = Math.min(1.05, Math.max(0.55, Number(Math.min(fitW, fitH).toFixed(2))));
+    setZoom(nextZoom);
+    setPan(clampPan({ x: 24, y: 16 }, nextZoom, worldW, worldH));
   };
 
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -305,10 +459,15 @@ export function IncidentGraph({
 
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!dragRef.current.active) return;
-    setPan({
-      x: dragRef.current.origX + (e.clientX - dragRef.current.startX),
-      y: dragRef.current.origY + (e.clientY - dragRef.current.startY),
-    });
+    setPan(
+      clampPan(
+        {
+          x: dragRef.current.origX + (e.clientX - dragRef.current.startX),
+          y: dragRef.current.origY + (e.clientY - dragRef.current.startY),
+        },
+        zoomRef.current
+      )
+    );
   };
 
   const onPointerUp = () => {
@@ -318,9 +477,9 @@ export function IncidentGraph({
 
   return (
     <div className="flex h-full w-full flex-col overflow-hidden bg-[#f3efe8]">
-      {/* Fixed Non-Overlapping Controls Strip (breadcrumbs + rounded search/filters) */}
-      <div className="z-20 flex shrink-0 flex-wrap items-center justify-between gap-3 px-4 pt-3.5 pb-2.5 sm:px-5">
-        <div className="flex flex-wrap items-center gap-1.5 rounded-full border border-[#d6cfc2] bg-white/95 px-3.5 py-1.5 text-xs shadow-xs">
+      {/* Fixed Single-Row Non-Wrapping Controls Strip (never shifts search bar downward) */}
+      <div className="z-20 flex h-[54px] shrink-0 flex-nowrap items-center justify-between gap-2.5 overflow-hidden px-4 sm:px-5">
+        <div className="flex min-w-0 flex-nowrap items-center gap-1 overflow-hidden rounded-full border border-[#d6cfc2] bg-white/95 px-3 py-1.5 text-xs shadow-xs">
           <button
             suppressHydrationWarning
             type="button"
@@ -330,7 +489,7 @@ export function IncidentGraph({
               setSelectedDeptId(null);
               setSelectedComplaint(null);
             }}
-            className={`font-semibold transition ${
+            className={`shrink-0 font-semibold transition ${
               !selectedTaluka ? "text-[#cf6d39]" : "text-[#44403c] hover:text-[#161614]"
             }`}
           >
@@ -338,15 +497,16 @@ export function IncidentGraph({
           </button>
           {selectedTaluka && (
             <>
-              <ChevronRight className="h-3.5 w-3.5 text-[#a8a29e]" />
+              <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#a8a29e]" />
               <button
                 suppressHydrationWarning
                 type="button"
+                title={selectedTaluka}
                 onClick={() => {
                   setSelectedDeptId(null);
                   setSelectedComplaint(null);
                 }}
-                className={`font-semibold transition ${
+                className={`max-w-[110px] truncate font-semibold transition lg:max-w-[140px] ${
                   !selectedDeptId ? "text-[#cf6d39]" : "text-[#44403c] hover:text-[#161614]"
                 }`}
               >
@@ -356,12 +516,13 @@ export function IncidentGraph({
           )}
           {selectedDeptId && (
             <>
-              <ChevronRight className="h-3.5 w-3.5 text-[#a8a29e]" />
+              <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#a8a29e]" />
               <button
                 suppressHydrationWarning
                 type="button"
+                title={deptNameMap.get(selectedDeptId) || selectedDeptId}
                 onClick={() => setSelectedComplaint(null)}
-                className={`max-w-[180px] truncate font-semibold transition ${
+                className={`max-w-[130px] truncate font-semibold transition lg:max-w-[180px] ${
                   !selectedComplaint ? "text-[#cf6d39]" : "text-[#44403c] hover:text-[#161614]"
                 }`}
               >
@@ -371,30 +532,33 @@ export function IncidentGraph({
           )}
           {selectedComplaint && (
             <>
-              <ChevronRight className="h-3.5 w-3.5 text-[#a8a29e]" />
-              <span className="font-mono font-bold text-[#cf6d39]">
+              <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#a8a29e]" />
+              <span
+                title={selectedComplaint.tracking_code}
+                className="max-w-[115px] truncate font-mono font-bold text-[#cf6d39]"
+              >
                 {selectedComplaint.tracking_code}
               </span>
             </>
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative">
+        <div className="flex shrink-0 flex-nowrap items-center gap-2">
+          <div className="relative shrink-0">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8c857a]" />
             <input
               suppressHydrationWarning
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search taluka, dept, ticket..."
-              className="w-[185px] rounded-full border border-[#d6cfc2] bg-white py-1.5 pl-9 pr-3 text-xs text-[#161614] shadow-xs placeholder:text-[#8c857a] focus:border-[#cf6d39] focus:outline-none sm:w-[220px]"
+              className="w-[155px] rounded-full border border-[#d6cfc2] bg-white py-1.5 pl-9 pr-3 text-xs text-[#161614] shadow-xs placeholder:text-[#8c857a] focus:border-[#cf6d39] focus:outline-none xl:w-[215px]"
             />
           </div>
           <select
             suppressHydrationWarning
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="rounded-full border border-[#d6cfc2] bg-white px-3 py-1.5 text-xs font-medium text-[#292524] shadow-xs focus:border-[#cf6d39] focus:outline-none"
+            className="shrink-0 rounded-full border border-[#d6cfc2] bg-white px-2.5 py-1.5 text-xs font-medium text-[#292524] shadow-xs focus:border-[#cf6d39] focus:outline-none"
           >
             <option value="">All Status</option>
             <option value="Pending Human Review">In Review</option>
@@ -407,7 +571,7 @@ export function IncidentGraph({
             suppressHydrationWarning
             value={priorityFilter}
             onChange={(e) => setPriorityFilter(e.target.value)}
-            className="rounded-full border border-[#d6cfc2] bg-white px-3 py-1.5 text-xs font-medium text-[#292524] shadow-xs focus:border-[#cf6d39] focus:outline-none"
+            className="shrink-0 rounded-full border border-[#d6cfc2] bg-white px-2.5 py-1.5 text-xs font-medium text-[#292524] shadow-xs focus:border-[#cf6d39] focus:outline-none"
           >
             <option value="">All Priority</option>
             <option value="CRITICAL">Critical</option>
@@ -420,7 +584,7 @@ export function IncidentGraph({
               suppressHydrationWarning
               type="button"
               onClick={handleBack}
-              className="inline-flex items-center gap-1 rounded-full border border-[#d6cfc2] bg-white px-3 py-1.5 text-xs font-semibold text-[#292524] shadow-xs hover:border-[#cf6d39]"
+              className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#d6cfc2] bg-white px-3 py-1.5 text-xs font-semibold text-[#292524] shadow-xs hover:border-[#cf6d39]"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               Back
@@ -482,7 +646,7 @@ export function IncidentGraph({
             {/* Selected Taluka -> Departments */}
             {selectedTaluka &&
               deptNodes.map((d, idx) => {
-                const dy = TOP_PAD + idx * (NODE_H_D + GAP_D) + NODE_H_D / 2;
+                const dy = deptStartY + idx * (NODE_H_D + GAP_D) + NODE_H_D / 2;
                 const active = selectedDeptId === d.deptId;
                 return (
                   <path
@@ -499,7 +663,7 @@ export function IncidentGraph({
             {selectedTaluka &&
               selectedDeptId &&
               complaintNodes.map((g, idx) => {
-                const cy = TOP_PAD + idx * (NODE_H_C + GAP_C) + NODE_H_C / 2;
+                const cy = compStartY + idx * (NODE_H_C + GAP_C) + NODE_H_C / 2;
                 const active = selectedComplaint?.id === g.id;
                 const sens = Boolean(g.sensitive || g.identity_hiding);
                 return (
@@ -619,7 +783,7 @@ export function IncidentGraph({
           {selectedTaluka && (
             <>
               <p
-                style={{ left: `${COL3_X}px`, top: "14px" }}
+                style={{ left: `${COL3_X}px`, top: `${Math.max(10, deptStartY - 26)}px` }}
                 className="absolute text-[10px] font-bold uppercase tracking-wider text-[#78716c]"
               >
                 Departments in {selectedTaluka} ({deptNodes.length})
@@ -637,7 +801,7 @@ export function IncidentGraph({
                     }}
                     style={{
                       left: `${COL3_X}px`,
-                      top: `${TOP_PAD + idx * (NODE_H_D + GAP_D)}px`,
+                      top: `${deptStartY + idx * (NODE_H_D + GAP_D)}px`,
                       width: `${COL3_W}px`,
                       height: `${NODE_H_D}px`,
                     }}
@@ -685,7 +849,7 @@ export function IncidentGraph({
           {selectedTaluka && selectedDeptId && (
             <>
               <p
-                style={{ left: `${COL4_X}px`, top: "14px" }}
+                style={{ left: `${COL4_X}px`, top: `${Math.max(10, compStartY - 26)}px` }}
                 className="absolute text-[10px] font-bold uppercase tracking-wider text-[#78716c]"
               >
                 Complaints ({complaintNodes.length})
@@ -701,7 +865,7 @@ export function IncidentGraph({
                     onClick={() => setSelectedComplaint(g)}
                     style={{
                       left: `${COL4_X}px`,
-                      top: `${TOP_PAD + idx * (NODE_H_C + GAP_C)}px`,
+                      top: `${compStartY + idx * (NODE_H_C + GAP_C)}px`,
                       width: `${COL4_W}px`,
                       height: `${NODE_H_C}px`,
                     }}
@@ -713,19 +877,24 @@ export function IncidentGraph({
                       className={`absolute -left-1.5 top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full border border-white ${statusDot(g.status, sens)}`}
                     />
                     <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold text-[#161614]">
-                        <FileText className="h-3 w-3 text-[#78716c]" />
-                        {g.tracking_code}
+                      <span className="inline-flex min-w-0 items-center gap-1.5 font-mono text-[11px] font-bold text-[#161614]">
+                        <FileText className="h-3 w-3 shrink-0 text-[#78716c]" />
+                        <span className="truncate">{g.tracking_code}</span>
                       </span>
-                      <span className="font-mono text-[10px] font-semibold text-[#57534e]">
-                        {g.priority}
+                      <span
+                        className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[9px] font-semibold leading-none ${statusPillMeta(g.status, sens).className}`}
+                      >
+                        <span className={`h-1.5 w-1.5 rounded-full ${statusDot(g.status, sens)}`} />
+                        {statusPillMeta(g.status, sens).label}
                       </span>
                     </div>
                     <p className="mt-1 line-clamp-2 text-xs leading-snug text-[#292524]">
                       {g.ai_summary || g.category_id}
                     </p>
                     <div className="mt-1 flex items-center justify-between text-[10px] text-[#78716c]">
-                      <span>{g.status}</span>
+                      <span className="font-mono text-[9px] font-medium uppercase text-[#78716c]">
+                        {g.priority}
+                      </span>
                       <span>{new Date(g.created_at).toLocaleDateString("en-IN")}</span>
                     </div>
                   </button>
@@ -740,7 +909,7 @@ export function IncidentGraph({
           <button
             suppressHydrationWarning
             type="button"
-            onClick={() => setZoom((z) => Math.max(0.5, Number((z - 0.08).toFixed(2))))}
+            onClick={() => zoomAt(zoomRef.current - 0.08)}
             aria-label="Zoom out"
             className="flex h-7 w-7 items-center justify-center rounded-full text-[#44403c] hover:bg-[#f3efe8]"
           >
@@ -752,7 +921,7 @@ export function IncidentGraph({
           <button
             suppressHydrationWarning
             type="button"
-            onClick={() => setZoom((z) => Math.min(1.5, Number((z + 0.08).toFixed(2))))}
+            onClick={() => zoomAt(zoomRef.current + 0.08)}
             aria-label="Zoom in"
             className="flex h-7 w-7 items-center justify-center rounded-full text-[#44403c] hover:bg-[#f3efe8]"
           >
