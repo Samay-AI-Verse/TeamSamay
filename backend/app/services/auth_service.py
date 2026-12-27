@@ -29,6 +29,7 @@ from app.schemas.auth import (
     TokenResponse,
     UserProfile,
 )
+from app.services.notification_service import ensure_staff_whatsapp_contact, queue_staff_whatsapp_message
 from database.schema import AuditLog, Department, Grievance, User, UserSession
 
 DEMO_PERSONA_SPECS = {
@@ -162,6 +163,19 @@ def register_official(session: Session, req: OfficialRegisterRequest) -> Officia
             ),
         )
     )
+    ensure_staff_whatsapp_contact(session, user)
+    role_label = "Officer" if user.role == "OFFICER" else "Department Head"
+    queue_staff_whatsapp_message(
+        session,
+        user=user,
+        event_key=f"official-registered:{user.id}",
+        text=(
+            f"Hi {role_label} {user.full_name},\n\n"
+            f"Your SamadhanSetu registration for {department.department_name} ({department.department_id}) "
+            "has been received and is pending approval.\n"
+            "Once approved by Admin/Department, you will receive live complaint assignments on this WhatsApp number."
+        ),
+    )
     session.commit()
     session.refresh(user)
     return OfficialRegistrationResponse(
@@ -191,31 +205,33 @@ def list_pending_department_accounts(session: Session) -> list[OfficialAccountIt
     return [_account_item(user, department_name) for user, department_name in rows]
 
 
-def list_pending_officers(session: Session, department_id: str) -> list[OfficialAccountItem]:
-    rows = session.execute(
+def list_pending_officers(session: Session, department_id: str | None = None) -> list[OfficialAccountItem]:
+    stmt = (
         select(User, Department.department_name)
         .join(Department, User.department_id == Department.department_id)
         .where(
             User.role == "OFFICER",
-            User.department_id == department_id,
             User.account_status == "PENDING",
         )
-        .order_by(User.created_at.asc())
-    ).all()
+    )
+    if department_id:
+        stmt = stmt.where(User.department_id == department_id)
+    rows = session.execute(stmt.order_by(User.created_at.asc())).all()
     return [_account_item(user, department_name) for user, department_name in rows]
 
 
-def list_department_officers(session: Session, department_id: str) -> list[OfficerRosterItem]:
-    rows = session.execute(
+def list_department_officers(session: Session, department_id: str | None = None) -> list[OfficerRosterItem]:
+    stmt = (
         select(User, Department.department_name)
         .join(Department, User.department_id == Department.department_id)
         .where(
             User.role == "OFFICER",
-            User.department_id == department_id,
             User.account_status == "APPROVED",
         )
-        .order_by(User.full_name.asc())
-    ).all()
+    )
+    if department_id:
+        stmt = stmt.where(User.department_id == department_id)
+    rows = session.execute(stmt.order_by(User.department_id.asc(), User.full_name.asc())).all()
 
     roster: list[OfficerRosterItem] = []
     for user, department_name in rows:
@@ -270,6 +286,18 @@ def decide_department_account(
     department = session.get(Department, account.department_id)
     if department is None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Request department no longer exists.")
+    if req.decision == "APPROVE":
+        ensure_staff_whatsapp_contact(session, account)
+        queue_staff_whatsapp_message(
+            session,
+            user=account,
+            event_key=f"official-approved:{account.id}",
+            text=(
+                f"Hi {account.full_name},\n\n"
+                f"Your SamadhanSetu Department account for {department.department_name} ({department.department_id}) "
+                "is APPROVED! You can now sign in to the department dashboard and manage officers & complaints."
+            ),
+        )
     session.commit()
     session.refresh(account)
     return _account_item(account, department.department_name)
@@ -284,12 +312,24 @@ def decide_officer_account(
     account = session.get(User, account_id)
     if account is None or account.role != "OFFICER":
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Officer request not found.")
-    if account.department_id != actor.department_id:
+    if actor.role != "ADMIN" and account.department_id != actor.department_id:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Cannot approve officers from another department.")
     _set_account_decision(session, account, req, actor)
     department = session.get(Department, account.department_id)
     if department is None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Request department no longer exists.")
+    if req.decision == "APPROVE":
+        ensure_staff_whatsapp_contact(session, account)
+        queue_staff_whatsapp_message(
+            session,
+            user=account,
+            event_key=f"official-approved:{account.id}",
+            text=(
+                f"Hi Officer {account.full_name},\n\n"
+                f"Your SamadhanSetu Officer account for {department.department_name} ({department.department_id}) "
+                "is APPROVED! Open the SamadhanSetu mobile app to view your department complaints and live alerts."
+            ),
+        )
     session.commit()
     session.refresh(account)
     return _account_item(account, department.department_name)

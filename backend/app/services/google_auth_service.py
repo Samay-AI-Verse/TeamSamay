@@ -31,10 +31,12 @@ from app.core.security import (
 from app.schemas.auth import (
     GoogleCompleteRegistrationRequest,
     GoogleAuthStartResponse,
+    GoogleMobileStartResponse,
     RefreshRequest,
     TokenResponse,
     UserProfile,
 )
+from app.services.notification_service import ensure_staff_whatsapp_contact, queue_staff_whatsapp_message
 from database.schema import (
     AuditLog,
     Department,
@@ -436,9 +438,101 @@ async def authenticate_google_mobile(
     return _token_response(user, settings, session)
 
 
-# ---------------------------------------------------------------------------
-# Session creation (reuses existing JWT)
-# ---------------------------------------------------------------------------
+async def start_google_mobile(
+    session: Session,
+    id_token: str,
+    settings: BackendSettings,
+) -> GoogleMobileStartResponse:
+    """Verify native Google ID token; authenticate existing users or start role-selection registration."""
+    if not settings.google_client_id:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Google sign-in is not configured.")
+
+    certs: dict[str, Any] = {}
+    try:
+        # pyrefly: ignore[missing-import]
+        import google.auth  # noqa: F401
+    except ImportError:
+        certs = await _fetch_google_certs()
+
+    payload = _verify_id_token(id_token, settings.google_client_id, None, certs)
+    google_sub = payload["sub"]
+    google_email = payload["email"].strip().lower()
+    google_name = (payload.get("name") or "").strip()
+
+    identity = session.scalar(
+        select(GoogleIdentity).where(
+            GoogleIdentity.provider == "google",
+            GoogleIdentity.provider_subject == google_sub,
+        )
+    )
+    user = session.get(User, identity.user_id) if identity is not None else None
+
+    if user is None:
+        user = session.scalar(select(User).where(User.email == google_email))
+        if user is not None:
+            if user.role == "ADMIN":
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Admin accounts must sign in using email and password.",
+                )
+            if user.account_status == "PENDING":
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Your account is pending approval. Please wait for it to be reviewed.",
+                )
+            if user.account_status != "APPROVED":
+                raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This account is not active.")
+            session.add(
+                GoogleIdentity(
+                    user_id=user.id,
+                    provider="google",
+                    provider_subject=google_sub,
+                    provider_email=google_email,
+                )
+            )
+            session.commit()
+            return GoogleMobileStartResponse(status="authenticated", token=_token_response(user, settings, session))
+
+        raw_token = secrets.token_urlsafe(48)
+        nonce = _new_nonce()
+        state = _new_state()
+        pending = GooglePendingRegistration(
+            id=uuid.uuid4(),
+            provider="google",
+            provider_subject=google_sub,
+            provider_email=google_email,
+            provider_name=google_name,
+            provider_email_verified=bool(payload.get("email_verified")),
+            flow_type="REGISTRATION",
+            oauth_state_hash=_hash_state(state),
+            nonce_hash=_hash_state(nonce),
+            token_hash=_hash_state(raw_token),
+            expires_at=datetime.now(timezone.utc)
+            + timedelta(minutes=settings.google_pending_registration_expire_minutes),
+            consumed_at=None,
+        )
+        session.add(pending)
+        session.commit()
+        return GoogleMobileStartResponse(
+            status="registration_required",
+            pending_registration_token=raw_token,
+            email=google_email,
+            full_name=google_name,
+        )
+
+    if user.role == "ADMIN":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin accounts must sign in using email and password.",
+        )
+    if user.account_status == "PENDING":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Your account is pending approval. Please wait for it to be reviewed.",
+        )
+    if user.account_status != "APPROVED":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This account is not active.")
+    return GoogleMobileStartResponse(status="authenticated", token=_token_response(user, settings, session))
 
 def _to_auth_user(user: User) -> AuthenticatedUser:
     return AuthenticatedUser(
@@ -794,6 +888,22 @@ def complete_google_registration(
         )
     )
     pending.consumed_at = now
+    if selected_role in ("DEPARTMENT", "OFFICER") and dept_id:
+        dept = session.get(Department, dept_id)
+        dept_name = dept.department_name if dept else dept_id
+        role_label = "Officer" if selected_role == "OFFICER" else "Department Head"
+        ensure_staff_whatsapp_contact(session, user)
+        queue_staff_whatsapp_message(
+            session,
+            user=user,
+            event_key=f"official-registered:{user.id}",
+            text=(
+                f"Hi {role_label} {user.full_name},\n\n"
+                f"Your SamadhanSetu registration for {dept_name} ({dept_id}) has been received "
+                "and is pending approval.\n"
+                "Once approved by Admin/Department, you will receive live complaint assignments on this WhatsApp number."
+            ),
+        )
     try:
         session.commit()
     except IntegrityError as exc:

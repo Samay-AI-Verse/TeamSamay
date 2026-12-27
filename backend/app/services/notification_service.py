@@ -20,6 +20,7 @@ from app.services.email_transport import send_email
 from database.schema import (
     Department,
     Grievance,
+    Notification,
     NotificationDelivery,
     User,
     WhatsAppActionToken,
@@ -36,6 +37,63 @@ _TEMPLATES = {
     "staff_assignment": "whatsapp_template_staff_assignment",
     "staff_status": "whatsapp_template_staff_status",
 }
+
+
+def ensure_staff_whatsapp_contact(session: Session, user: User) -> WhatsAppContact | None:
+    """Ensure an official (OFFICER/DEPARTMENT) with a valid Indian mobile has an opted-in WhatsAppContact."""
+    if user.role not in {"OFFICER", "DEPARTMENT"} or not user.phone_number:
+        return None
+    phone = _canonical_phone(user.phone_number)
+    if len(phone) != 12 or not phone.startswith("91"):
+        return None
+    contact = session.scalar(select(WhatsAppContact).where(WhatsAppContact.user_id == user.id))
+    if contact is None:
+        contact = session.scalar(select(WhatsAppContact).where(WhatsAppContact.phone_number == phone))
+    if contact is None:
+        contact = WhatsAppContact(
+            phone_number=phone,
+            user_id=user.id,
+            display_name=user.full_name,
+            onboarding_state="ACTIVE",
+            whatsapp_opted_in=True,
+        )
+        session.add(contact)
+        session.flush()
+    elif contact.user_id == user.id:
+        contact.phone_number = phone
+        contact.display_name = user.full_name
+        contact.whatsapp_opted_in = True
+        if contact.onboarding_state in {"CONSENT", "NAME"}:
+            contact.onboarding_state = "ACTIVE"
+        session.flush()
+    return contact
+
+
+def queue_staff_whatsapp_message(
+    session: Session,
+    *,
+    user: User,
+    event_key: str,
+    text: str,
+) -> bool:
+    """Queue a direct WhatsApp message to an officer/department user's registered mobile number."""
+    contact = ensure_staff_whatsapp_contact(session, user)
+    recipient_phone = contact.phone_number if contact is not None else _canonical_phone(user.phone_number or "")
+    if len(recipient_phone) != 12 or not recipient_phone.startswith("91"):
+        return False
+    if session.scalar(select(NotificationDelivery.id).where(NotificationDelivery.event_key == event_key)):
+        return False
+    session.add(
+        NotificationDelivery(
+            event_key=event_key,
+            recipient_user_id=user.id,
+            recipient_address=recipient_phone,
+            channel="WHATSAPP",
+            template_key="session_text",
+            payload={"text": text[:4000]},
+        )
+    )
+    return True
 
 
 def _enqueue(
@@ -184,6 +242,35 @@ def queue_grievance_notifications(
     if event not in {"submitted", "assignment"}:
         return
 
+    # Create in-app notification rows so mobile app and dashboards show live alerts immediately.
+    if officer is not None and officer.role == "OFFICER" and officer.account_status == "APPROVED":
+        session.add(
+            Notification(
+                grievance_id=grievance.id,
+                user_id=officer.id,
+                recipient_role="OFFICER",
+                channel="APP",
+                language=_locale(officer.preferred_language),
+                message=(
+                    f"New complaint {grievance.tracking_code} ({grievance.priority}) auto-assigned to you "
+                    f"for {department_name}. Location: {grievance.broad_location_taluka}."
+                ),
+            )
+        )
+    session.add(
+        Notification(
+            grievance_id=grievance.id,
+            user_id=None,
+            recipient_role="DEPARTMENT",
+            channel="APP",
+            language="en",
+            message=(
+                f"Complaint {grievance.tracking_code} ({grievance.priority}) routed to {department_name}. "
+                f"Assigned to: {grievance.assigned_to_label or department_name}."
+            ),
+        )
+    )
+
     staff: dict[uuid.UUID, tuple[User, str]] = {}
     if officer is not None and officer.role == "OFFICER" and officer.account_status == "APPROVED":
         staff[officer.id] = (officer, "ACCEPT")
@@ -202,6 +289,8 @@ def queue_grievance_notifications(
             **base_payload,
             "name": recipient.full_name,
             "action": action,
+            "priority": grievance.priority,
+            "location": f"{grievance.broad_location_locality}, {grievance.broad_location_taluka}",
         }
         if parseaddr(recipient.email)[1]:
             _enqueue(
@@ -213,7 +302,7 @@ def queue_grievance_notifications(
                 template_key="staff_assignment",
                 payload=staff_payload,
             )
-        contact = session.scalar(select(WhatsAppContact).where(WhatsAppContact.user_id == recipient.id))
+        contact = ensure_staff_whatsapp_contact(session, recipient)
         if contact is not None and contact.whatsapp_opted_in:
             token = _action_token(session, grievance, recipient, action)
             staff_payload["action_token"] = token
@@ -340,42 +429,62 @@ def _send_whatsapp(settings: BackendSettings, delivery: NotificationDelivery) ->
         template_setting = _TEMPLATES.get(delivery.template_key)
         template_name = getattr(settings, template_setting, "") if template_setting else ""
         if not template_name:
-            raise RuntimeError(f"WhatsApp template is not configured: {delivery.template_key}.")
-        if delivery.template_key == "staff_assignment":
-            parameters = [
-                str(payload.get("tracking_code", "")),
-                str(payload.get("department", "")),
-                str(payload.get("category", "")),
-                str(payload.get("action", "")),
-                str(payload.get("action_token", "")),
-            ]
-        elif delivery.template_key == "citizen_submitted":
-            parameters = [
-                str(payload.get("tracking_code", "")),
-                str(payload.get("status", "")),
-                str(payload.get("department", "")),
-            ]
+            if delivery.template_key == "staff_assignment":
+                text_body = (
+                    f"Hi Officer {payload.get('name', '')},\n"
+                    f"A new complaint has been assigned to you on SamadhanSetu.\n\n"
+                    f"Tracking ID: {payload.get('tracking_code', '')}\n"
+                    f"Department: {payload.get('department', '')}\n"
+                    f"Category: {payload.get('category', '')}\n"
+                    f"Priority: {payload.get('priority', 'MEDIUM')}\n"
+                    f"Location: {payload.get('location', '')}\n\n"
+                    f"Reply {payload.get('action', 'ACCEPT')} {payload.get('action_token', '')} "
+                    "to acknowledge, or open the SamadhanSetu Officer app."
+                )
+                body = {
+                    "messaging_product": "whatsapp",
+                    "to": delivery.recipient_address,
+                    "type": "text",
+                    "text": {"preview_url": False, "body": text_body[:4000]},
+                }
+            else:
+                raise RuntimeError(f"WhatsApp template is not configured: {delivery.template_key}.")
         else:
-            parameters = [
-                str(payload.get("tracking_code", "")),
-                str(payload.get("status", "")),
-                str(payload.get("department", "")),
-            ]
-        body = {
-            "messaging_product": "whatsapp",
-            "to": delivery.recipient_address,
-            "type": "template",
-            "template": {
-                "name": template_name,
-                "language": {"code": _template_locale(settings.whatsapp_template_language)},
-                "components": [
-                    {
-                        "type": "body",
-                        "parameters": [{"type": "text", "text": item} for item in parameters],
-                    }
-                ],
-            },
-        }
+            if delivery.template_key == "staff_assignment":
+                parameters = [
+                    str(payload.get("tracking_code", "")),
+                    str(payload.get("department", "")),
+                    str(payload.get("category", "")),
+                    str(payload.get("action", "")),
+                    str(payload.get("action_token", "")),
+                ]
+            elif delivery.template_key == "citizen_submitted":
+                parameters = [
+                    str(payload.get("tracking_code", "")),
+                    str(payload.get("status", "")),
+                    str(payload.get("department", "")),
+                ]
+            else:
+                parameters = [
+                    str(payload.get("tracking_code", "")),
+                    str(payload.get("status", "")),
+                    str(payload.get("department", "")),
+                ]
+            body = {
+                "messaging_product": "whatsapp",
+                "to": delivery.recipient_address,
+                "type": "template",
+                "template": {
+                    "name": template_name,
+                    "language": {"code": _template_locale(settings.whatsapp_template_language)},
+                    "components": [
+                        {
+                            "type": "body",
+                            "parameters": [{"type": "text", "text": item} for item in parameters],
+                        }
+                    ],
+                },
+            }
     with httpx.Client(timeout=15) as client:
         response = client.post(url, headers=headers, json=body)
         response.raise_for_status()

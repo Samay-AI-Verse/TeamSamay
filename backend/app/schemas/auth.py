@@ -157,6 +157,14 @@ class GoogleMobileSignInRequest(BaseModel):
     id_token: str = Field(min_length=1, max_length=8192)
 
 
+class GoogleMobileStartResponse(BaseModel):
+    status: Literal["authenticated", "registration_required"]
+    token: TokenResponse | None = None
+    pending_registration_token: str | None = None
+    email: str | None = None
+    full_name: str | None = None
+
+
 class GoogleCompleteRegistrationRequest(OfficialVerificationFields):
     pending_registration_token: str = Field(min_length=16, max_length=256)
     full_name: str = Field(min_length=2, max_length=160)
