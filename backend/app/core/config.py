@@ -109,8 +109,12 @@ class BackendSettings(BaseSettings):
     groq_api_key: str = ""
     groq_llm_model: str = "openai/gpt-oss-120b"
     groq_stt_model: str = "whisper-large-v3"
+    embedding_provider: str = "local"  # local | gemini | huggingface | disabled
     embedding_model: str = "l3cube-pune/indic-sentence-similarity-sbert"
     embedding_dim: int = 768
+    gemini_api_key: str = ""
+    hf_token: str = ""
+    enable_encoder_warmup: bool = True
     ai_confidence_threshold: float = 0.80
     rag_min_similarity: float = 0.75
     duplicate_similarity_threshold: float = 0.85
