@@ -62,18 +62,28 @@ class LocalMultilingualEncoder:
         """Pre-load embedding weights into memory (safe to call in a background startup thread)."""
         self._ensure_model()
 
-    def encode_one(self, text: str) -> list[float]:
+    def encode_batch(self, texts: list[str]) -> list[list[float]]:
+        if not texts:
+            return []
         model = self._ensure_model()
-        vec = model.encode([text], convert_to_numpy=True, normalize_embeddings=True, show_progress_bar=False)[0]
-        arr = np.asarray(vec, dtype=np.float32)
-        if arr.shape != (self.expected_dim,):
+        vectors = model.encode(
+            texts,
+            convert_to_numpy=True,
+            normalize_embeddings=True,
+            show_progress_bar=False,
+        )
+        arr = np.asarray(vectors, dtype=np.float32)
+        if arr.shape != (len(texts), self.expected_dim):
             raise ValueError(
-                f"Embedding dim mismatch for '{self.model_name}': expected {self.expected_dim}, got {arr.shape}"
+                f"Embedding dim mismatch for '{self.model_name}': expected "
+                f"({len(texts)}, {self.expected_dim}), got {arr.shape}"
             )
-        norm = float(np.linalg.norm(arr))
-        if norm > 0:
-            arr = arr / norm
+        norms = np.linalg.norm(arr, axis=1, keepdims=True)
+        arr = np.divide(arr, norms, out=arr, where=norms > 0)
         return arr.tolist()
+
+    def encode_one(self, text: str) -> list[float]:
+        return self.encode_batch([text])[0]
 
 
 @dataclass
