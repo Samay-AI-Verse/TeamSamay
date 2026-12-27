@@ -1016,8 +1016,11 @@ def list_grievances(
     limit: int = 50,
     offset: int = 0,
     mine_only: bool = False,
+    include_synthetic: bool = False,
 ) -> list[GrievanceSummaryItem]:
     stmt = select(Grievance, User.full_name).outerjoin(User, Grievance.citizen_id == User.id)
+    if not include_synthetic:
+        stmt = stmt.where(Grievance.data_origin != "SYNTHETIC_DEMO")
     if mine_only or actor.role == "CITIZEN":
         stmt = stmt.where(Grievance.citizen_id == actor.id)
     elif actor.role == "DEPARTMENT":
