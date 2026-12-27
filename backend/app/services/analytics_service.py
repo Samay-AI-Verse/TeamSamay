@@ -26,17 +26,29 @@ OPEN_STATUSES = {"Submitted", "In Progress", "Pending Human Review", "Reopened"}
 
 
 def get_analytics_overview(session: Session, *, include_synthetic: bool = False) -> AnalyticsOverviewResponse:
-    live_filter = True if include_synthetic else (Grievance.data_origin != "SYNTHETIC_DEMO")
-    total = session.scalar(select(func.count()).select_from(Grievance).where(live_filter)) or 0
+    total_stmt = select(func.count()).select_from(Grievance)
+    open_stmt = select(func.count()).select_from(Grievance).where(Grievance.status.in_(OPEN_STATUSES))
+    sens_stmt = select(func.count()).select_from(Grievance).where(Grievance.sensitive.is_(True))
+    ai_stmt = select(func.count()).select_from(Grievance).where(Grievance.ai_auto_closed.is_(True))
+    grvs_stmt = select(Grievance)
+    if not include_synthetic:
+        only_live = Grievance.data_origin != "SYNTHETIC_DEMO"
+        total_stmt = total_stmt.where(only_live)
+        open_stmt = open_stmt.where(only_live)
+        sens_stmt = sens_stmt.where(only_live)
+        ai_stmt = ai_stmt.where(only_live)
+        grvs_stmt = grvs_stmt.where(only_live)
+
+    total = session.scalar(total_stmt) or 0
     live = session.scalar(select(func.count()).select_from(Grievance).where(Grievance.data_origin == "LIVE_DEMO")) or 0
-    open_cnt = session.scalar(select(func.count()).select_from(Grievance).where(live_filter, Grievance.status.in_(OPEN_STATUSES))) or 0
+    open_cnt = session.scalar(open_stmt) or 0
     pending_hitl = session.scalar(select(func.count()).select_from(HumanApproval).where(HumanApproval.status == "PENDING")) or 0
-    sensitive_cnt = session.scalar(select(func.count()).select_from(Grievance).where(live_filter, Grievance.sensitive.is_(True))) or 0
+    sensitive_cnt = session.scalar(sens_stmt) or 0
     sla_active = session.scalar(select(func.count()).select_from(SLAAlert).where(SLAAlert.acknowledged_by.is_(None))) or 0
-    ai_routed = session.scalar(select(func.count()).select_from(Grievance).where(live_filter, Grievance.ai_auto_closed.is_(True))) or 0
+    ai_routed = session.scalar(ai_stmt) or 0
 
     depts = session.scalars(select(Department).order_by(Department.department_id)).all()
-    all_grvs = session.scalars(select(Grievance).where(live_filter)).all()
+    all_grvs = session.scalars(grvs_stmt).all()
     now = datetime.now(timezone.utc)
 
     dept_workload: list[DepartmentWorkloadItem] = []
