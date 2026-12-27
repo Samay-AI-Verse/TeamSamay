@@ -19,6 +19,7 @@ from app.repositories.ai_ports import (
 )
 from samadhan_ai.config import AICoreSettings
 from samadhan_ai.engine import SamadhanAIEngine
+from samadhan_ai.observability.langfuse_setup import LangfuseManager
 from samadhan_ai.rag.retriever import LocalMultilingualEncoder, TextEncoderPort
 
 logger = logging.getLogger(__name__)
@@ -26,6 +27,14 @@ logger = logging.getLogger(__name__)
 _shared_memory_checkpointer = MemorySaver()
 _shared_postgres_checkpointer: Any = None
 _shared_encoder: TextEncoderPort | None = None
+_shared_langfuse: LangfuseManager | None = None
+
+
+def get_shared_langfuse(settings: BackendSettings) -> LangfuseManager:
+    global _shared_langfuse
+    if _shared_langfuse is None:
+        _shared_langfuse = LangfuseManager(to_ai_settings(settings))
+    return _shared_langfuse
 
 
 def set_shared_encoder_for_tests(encoder: TextEncoderPort | None) -> None:
@@ -104,4 +113,5 @@ def build_ai_engine(session: Session, settings: BackendSettings) -> SamadhanAIEn
         encoder=get_shared_encoder(settings),
         category_search_port=PgCategorySearchPort(session, commit_on_upsert=False),
         checkpointer=get_checkpointer(settings),
+        langfuse=get_shared_langfuse(settings),
     )
