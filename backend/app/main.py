@@ -48,7 +48,15 @@ def create_app() -> FastAPI:
             else None
         )
         communication_scheduler = start_communication_scheduler()
-        if runtime_settings.app_env != "test":
+        should_warmup = (
+            runtime_settings.app_env != "test"
+            and runtime_settings.enable_encoder_warmup
+            and not (
+                runtime_settings.app_env.lower() == "production"
+                and runtime_settings.embedding_provider.lower() == "local"
+            )
+        )
+        if should_warmup:
             import threading
 
             from app.services.engine_factory import get_shared_encoder
