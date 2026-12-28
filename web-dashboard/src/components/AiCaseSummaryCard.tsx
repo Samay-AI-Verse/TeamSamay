@@ -5,6 +5,9 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw, Sparkles } from "lucide-react";
 import { api } from "@/lib/api";
 
+// Track auto-generation attempts per session so reopening a ticket never spams the backend
+const autoAttemptedIds = new Set<string>();
+
 function isDetailedSummary(text: string | null | undefined): boolean {
   const t = (text || "").trim();
   return t.length >= 120 && (t.includes(". ") || t.endsWith("."));
@@ -12,6 +15,9 @@ function isDetailedSummary(text: string | null | undefined): boolean {
 
 export function AiCaseSummaryCard({
   grievanceId,
+  title,
+  categoryLabel,
+  departmentLabel,
   initialSummary,
   normalizedTextEn,
   complaintText,
@@ -20,6 +26,9 @@ export function AiCaseSummaryCard({
   large = false,
 }: {
   grievanceId: string;
+  title?: string | null;
+  categoryLabel?: string | null;
+  departmentLabel?: string | null;
   initialSummary?: string | null;
   normalizedTextEn?: string | null;
   complaintText?: string | null;
@@ -41,7 +50,8 @@ export function AiCaseSummaryCard({
     mutationFn: (force: boolean) => api.generateSummary(grievanceId, force),
     onSuccess: (res) => {
       if (res?.ai_summary) {
-        setSummaryText(res.ai_summary.trim());
+        const next = res.ai_summary.trim();
+        setSummaryText(next);
         qc.invalidateQueries({ queryKey: ["grievances-list"] });
         qc.invalidateQueries({ queryKey: ["complaint-drawer-detail", grievanceId] });
         qc.invalidateQueries({ queryKey: ["officer-detail", grievanceId] });
@@ -50,11 +60,13 @@ export function AiCaseSummaryCard({
     },
   });
 
-  // Automatically upgrade short/title-only summaries into a rich 3-4 line executive summary
+  // Automatically upgrade short/title-only summaries into a rich 3-4 line executive summary ONCE per ticket
   useEffect(() => {
     if (!grievanceId) return;
-    if (isDetailedSummary(initialSummary)) return;
+    if (isDetailedSummary(initialSummary) || isDetailedSummary(summaryText)) return;
+    if (autoAttemptedIds.has(grievanceId)) return;
     if (genMut.isPending) return;
+    autoAttemptedIds.add(grievanceId);
     genMut.mutate(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [grievanceId]);
@@ -69,6 +81,12 @@ export function AiCaseSummaryCard({
   const hasDistinctOriginal =
     Boolean(rawText) && rawText.toLowerCase() !== displaySummary.toLowerCase();
 
+  const headerTitle = (title || "").trim();
+  const metaLine = [departmentLabel, categoryLabel]
+    .map((v) => (v || "").trim())
+    .filter(Boolean)
+    .join(" · ");
+
   return (
     <section
       className={
@@ -77,6 +95,32 @@ export function AiCaseSummaryCard({
           : "space-y-3 rounded-xl border border-[#ece5d8] bg-[#faf8f4] p-4"
       }
     >
+      {/* Top Category / Department & Problem Title */}
+      {(headerTitle || metaLine) && (
+        <div className={large ? "mb-4 border-b border-[#e8e1d5] pb-4" : "border-b border-[#e8e1d5] pb-2.5"}>
+          {metaLine && (
+            <p
+              className={`font-semibold text-[#78716c] ${
+                large ? "text-xs" : "text-[11px]"
+              }`}
+            >
+              {metaLine}
+            </p>
+          )}
+          {headerTitle && (
+            <h2
+              className={
+                large
+                  ? "mt-1 text-2xl font-bold leading-snug tracking-tight text-[#161614] sm:text-[26px]"
+                  : "mt-0.5 text-base font-bold leading-snug text-[#161614]"
+              }
+            >
+              {headerTitle}
+            </h2>
+          )}
+        </div>
+      )}
+
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p
           className={`inline-flex items-center gap-1.5 font-bold uppercase tracking-wider text-[#b95c2b] ${
@@ -94,7 +138,10 @@ export function AiCaseSummaryCard({
             suppressHydrationWarning
             type="button"
             disabled={genMut.isPending}
-            onClick={() => genMut.mutate(true)}
+            onClick={() => {
+              autoAttemptedIds.add(grievanceId);
+              genMut.mutate(true);
+            }}
             title="Regenerate AI summary"
             className="inline-flex items-center gap-1 rounded-full border border-[#dfd7c8] bg-white px-2.5 py-0.5 text-[10px] font-semibold text-[#57534e] transition hover:border-[#cf6d39] hover:text-[#b95c2b] disabled:opacity-50"
           >
@@ -111,11 +158,11 @@ export function AiCaseSummaryCard({
           <div className="h-4 w-3/4 animate-pulse rounded bg-[#e8e1d5]" />
         </div>
       ) : large ? (
-        <p className="mt-2 text-[17px] font-semibold leading-relaxed text-[#161614] sm:text-[19px]">
+        <p className="mt-2 text-[16px] font-medium leading-relaxed text-[#292524] sm:text-[17px]">
           {displaySummary}
         </p>
       ) : (
-        <p className="break-words text-[14px] font-semibold leading-relaxed text-[#161614]">
+        <p className="break-words text-[13.5px] font-medium leading-relaxed text-[#292524]">
           {displaySummary}
         </p>
       )}

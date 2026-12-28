@@ -41,12 +41,17 @@ export default function OfficerGrievanceDetailPage() {
     queryKey: ["officer-detail", id],
     queryFn: () => api.getGrievance(id),
     enabled: Boolean(id),
-    staleTime: 15_000,
+    staleTime: 60_000,
   });
   const deptsQ = useQuery({
     queryKey: ["departments-list"],
     queryFn: api.listDepartments,
     staleTime: 5 * 60_000,
+  });
+  const categoriesQ = useQuery({
+    queryKey: ["categories-list"],
+    queryFn: api.listCategories,
+    staleTime: 10 * 60_000,
   });
 
   const deptNameMap = useMemo(() => {
@@ -54,6 +59,14 @@ export default function OfficerGrievanceDetailPage() {
     (deptsQ.data || []).forEach((dept) => m.set(dept.department_id, dept.department_name));
     return m;
   }, [deptsQ.data]);
+
+  const categoryMap = useMemo(() => {
+    const m = new Map<string, { category: string; subcategory: string }>();
+    (categoriesQ.data || []).forEach((c) =>
+      m.set(c.category_id, { category: c.category, subcategory: c.subcategory })
+    );
+    return m;
+  }, [categoriesQ.data]);
 
   const decideMut = useMutation({
     mutationFn: (payload: { approvalId: string; decision: "APPROVE" | "REASSIGN" | "ESCALATE" }) =>
@@ -152,9 +165,12 @@ export default function OfficerGrievanceDetailPage() {
                 </span>
               </div>
 
-              {/* Big clear AI executive summary (auto-generated via backend AI endpoint when short) */}
+              {/* Big clear AI executive summary with Department / Category title header */}
               <AiCaseSummaryCard
                 grievanceId={g.id}
+                title={categoryMap.get(g.category_id)?.subcategory || g.category_id}
+                categoryLabel={categoryMap.get(g.category_id)?.category || null}
+                departmentLabel={deptName || g.department_id}
                 initialSummary={g.ai_summary}
                 normalizedTextEn={d.normalized_text_en}
                 complaintText={d.complaint_text}

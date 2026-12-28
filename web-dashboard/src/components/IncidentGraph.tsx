@@ -216,6 +216,20 @@ export function IncidentGraph({
     return m;
   }, [departments]);
 
+  const categoriesQ = useQuery({
+    queryKey: ["categories-list"],
+    queryFn: api.listCategories,
+    staleTime: 10 * 60_000,
+  });
+
+  const categoryMap = useMemo(() => {
+    const m = new Map<string, { category: string; subcategory: string }>();
+    (categoriesQ.data || []).forEach((c) =>
+      m.set(c.category_id, { category: c.category, subcategory: c.subcategory })
+    );
+    return m;
+  }, [categoriesQ.data]);
+
   const filteredGrievances = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return grievances.filter((g) => {
@@ -1212,6 +1226,9 @@ export function IncidentGraph({
 
               <AiCaseSummaryCard
                 grievanceId={selectedComplaint.id}
+                title={categoryMap.get(selectedComplaint.category_id)?.subcategory || selectedComplaint.category_id}
+                categoryLabel={categoryMap.get(selectedComplaint.category_id)?.category || null}
+                departmentLabel={deptNameMap.get(selectedComplaint.department_id) || selectedComplaint.department_id}
                 initialSummary={detailQ.data?.grievance?.ai_summary ?? selectedComplaint.ai_summary}
                 normalizedTextEn={detailQ.data?.normalized_text_en}
                 complaintText={detailQ.data?.complaint_text}

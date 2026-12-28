@@ -159,11 +159,17 @@ function AllComplaintsContent() {
     staleTime: 5 * 60_000,
   });
 
+  const categoriesQ = useQuery({
+    queryKey: ["categories-list"],
+    queryFn: api.listCategories,
+    staleTime: 10 * 60_000,
+  });
+
   const detailQ = useQuery({
     queryKey: ["complaint-drawer-detail", selectedId],
     queryFn: () => api.getGrievance(selectedId!),
     enabled: Boolean(selectedId),
-    staleTime: 15_000,
+    staleTime: 60_000,
   });
 
   const reassignMut = useMutation({
@@ -210,8 +216,21 @@ function AllComplaintsContent() {
     return m;
   }, [deptsQ.data]);
 
+  const categoryMap = useMemo(() => {
+    const m = new Map<string, { category: string; subcategory: string }>();
+    (categoriesQ.data || []).forEach((c) =>
+      m.set(c.category_id, { category: c.category, subcategory: c.subcategory })
+    );
+    return m;
+  }, [categoriesQ.data]);
+
   const nowMs = Date.now();
   const allRows = listQ.data || [];
+
+  const selectedRow = useMemo(
+    () => (selectedId ? allRows.find((r) => r.id === selectedId) || null : null),
+    [selectedId, allRows]
+  );
 
   const talukas = useMemo(() => {
     const set = new Set<string>();
@@ -728,9 +747,18 @@ function AllComplaintsContent() {
                     setDrawerErr(null);
                   };
 
+                  const prefetchTicket = () => {
+                    qc.prefetchQuery({
+                      queryKey: ["complaint-drawer-detail", g.id],
+                      queryFn: () => api.getGrievance(g.id),
+                      staleTime: 60_000,
+                    });
+                  };
+
                   return (
                     <tr
                       key={g.id}
+                      onMouseEnter={prefetchTicket}
                       onClick={openTicket}
                       className="cursor-pointer transition hover:bg-[#fdf9f4]"
                     >
@@ -856,7 +884,7 @@ function AllComplaintsContent() {
                   Complaint Details
                 </p>
                 <h2 className="mt-0.5 truncate font-mono text-base font-bold text-[#161614]">
-                  {detailQ.data?.grievance.tracking_code || "Loading…"}
+                  {detailQ.data?.grievance.tracking_code || selectedRow?.tracking_code || "Loading…"}
                 </h2>
               </div>
               <button
@@ -870,16 +898,18 @@ function AllComplaintsContent() {
             </div>
 
             <div className="flex-1 space-y-4 overflow-y-auto p-5 text-xs">
-              {detailQ.isLoading && (
+              {!detailQ.data && !selectedRow && detailQ.isLoading && (
                 <div className="space-y-3">
                   <div className="h-20 animate-pulse rounded-xl bg-[#f3efe8]" />
                   <div className="h-28 animate-pulse rounded-xl bg-[#f3efe8]" />
                 </div>
               )}
 
-              {detailQ.data && (() => {
+              {(detailQ.data?.grievance || selectedRow) && (() => {
                 const d = detailQ.data;
-                const g = d.grievance;
+                const g = d?.grievance || selectedRow!;
+                const catInfo = categoryMap.get(g.category_id);
+                const deptFullName = deptNameMap.get(g.department_id) || g.department_id;
                 return (
                   <>
                     <div className="flex flex-wrap items-center gap-2">
@@ -899,14 +929,17 @@ function AllComplaintsContent() {
                       </div>
                     )}
 
-                    {/* AI Case Summary Card — Auto-generates rich 3-4 line brief, raw message via toggle */}
+                    {/* AI Case Summary Card — Instant title/category + rich 3-4 line brief, raw message via toggle */}
                     <AiCaseSummaryCard
                       grievanceId={g.id}
+                      title={catInfo?.subcategory || g.category_id}
+                      categoryLabel={catInfo?.category || null}
+                      departmentLabel={deptFullName}
                       initialSummary={g.ai_summary}
-                      normalizedTextEn={d.normalized_text_en}
-                      complaintText={d.complaint_text}
+                      normalizedTextEn={d?.normalized_text_en}
+                      complaintText={d?.complaint_text}
                       reviewReason={formatReviewReason(g.policy_gate_reason)}
-                      submittedDateLabel={new Date(d.submission_date || g.created_at).toLocaleDateString("en-IN", {
+                      submittedDateLabel={new Date(d?.submission_date || g.created_at).toLocaleDateString("en-IN", {
                         day: "numeric",
                         month: "short",
                         year: "numeric",
@@ -938,7 +971,7 @@ function AllComplaintsContent() {
                       <div>
                         <p className="text-[10px] text-[#78716c]">Department</p>
                         <p className="mt-0.5 font-semibold text-[#161614]">
-                          {deptNameMap.get(g.department_id) || g.department_id}
+                          {deptFullName}
                         </p>
                       </div>
                       <div>
@@ -959,12 +992,12 @@ function AllComplaintsContent() {
                       </div>
                     </section>
 
-                    {d.attachments && d.attachments.length > 0 && (
+                    {d && d.attachments && d.attachments.length > 0 && (
                       <AttachmentGallery attachments={d.attachments} />
                     )}
 
                     {/* Duplicate / Repeated Issue Indicators */}
-                    {d.duplicate_candidates.length > 0 && (
+                    {d && d.duplicate_candidates.length > 0 && (
                       <section className="rounded-xl border border-[#e3c7b5] bg-[#fdf3ec] p-3.5">
                         <p className="font-bold text-[#9a3f15]">
                           {d.duplicate_candidates.length} possible similar complaint(s) nearby
@@ -990,7 +1023,7 @@ function AllComplaintsContent() {
                     {isAdmin && (
                       <section className="space-y-2.5 rounded-xl border border-[#e3dcd0] bg-[#faf8f4] p-4">
                         <p className="text-[10px] font-bold uppercase tracking-wider text-[#78716c]">
-                          {d.pending_approval ? "Human Review Action" : "Reassign Department"}
+                          {d?.pending_approval ? "Human Review Action" : "Reassign Department"}
                         </p>
                         <select
                           suppressHydrationWarning
@@ -1011,7 +1044,7 @@ function AllComplaintsContent() {
                           placeholder="Reason / note for audit trail..."
                           className="w-full rounded-lg border border-[#d6cfc2] bg-white px-3 py-2 text-xs"
                         />
-                        {d.pending_approval ? (
+                        {d?.pending_approval ? (
                           <div className="flex flex-wrap gap-2">
                             <button
                               suppressHydrationWarning
@@ -1055,7 +1088,10 @@ function AllComplaintsContent() {
                       <p className="text-[10px] font-bold uppercase tracking-wider text-[#78716c]">
                         Activity History
                       </p>
-                      {d.audit_logs.map((a) => (
+                      {!d && detailQ.isLoading && (
+                        <div className="h-14 animate-pulse rounded-lg bg-[#f3efe8]" />
+                      )}
+                      {d && d.audit_logs.map((a) => (
                         <div key={a.id} className="rounded-lg border border-[#ece5d8] bg-white p-2.5">
                           <div className="flex items-center justify-between gap-2 font-semibold text-[#161614]">
                             <span>{formatTimelineTitle(a.action_type)}</span>
