@@ -23,6 +23,12 @@ import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { AdminShell } from "@/components/AdminShell";
 import { PolicyGateBadge, PriorityBadge, StatusBadge } from "@/components/Badges";
+import {
+  formatReasoningSummary,
+  formatReviewReason,
+  formatTimelineActor,
+  formatTimelineTitle,
+} from "@/lib/format-timeline";
 import type { GrievanceSummaryItem } from "@/types/api";
 
 const RESOLVED_STATUSES = new Set(["Resolved", "Closed"]);
@@ -85,6 +91,7 @@ function AllComplaintsContent() {
   const [page, setPage] = useState(1);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [showRawMessage, setShowRawMessage] = useState(false);
   const [overrideDept, setOverrideDept] = useState("");
   const [reassignReason, setReassignReason] = useState("");
   const [drawerMsg, setDrawerMsg] = useState<string | null>(null);
@@ -602,20 +609,20 @@ function AllComplaintsContent() {
           </div>
         </div>
 
-        {/* 5. Main Complaint Table (clean fit — no clipped right column!) */}
+        {/* 5. Main Complaint Table (compact fit — Status & Open visible without scrolling) */}
         <div className="overflow-hidden rounded-2xl border border-[#e5ded2] bg-white shadow-xs">
           <div className="overflow-x-auto">
             <table className="w-full table-auto border-collapse text-left text-xs">
               <thead>
                 <tr className="border-b border-[#ece5d8] bg-[#faf8f4] text-[10px] font-bold uppercase tracking-wider text-[#78716c]">
-                  <th className="px-3 py-2.5">Ticket</th>
-                  <th className="px-3 py-2.5">Issue</th>
-                  <th className="px-3 py-2.5">Area</th>
-                  <th className="px-3 py-2.5">Department</th>
-                  <th className="px-3 py-2.5">Priority</th>
-                  <th className="px-3 py-2.5">Due</th>
-                  <th className="px-3 py-2.5">Status</th>
-                  <th className="px-3 py-2.5 text-right">Open</th>
+                  <th className="px-2.5 py-2.5">Ticket</th>
+                  <th className="px-2.5 py-2.5">Issue</th>
+                  <th className="px-2.5 py-2.5">Area</th>
+                  <th className="px-2.5 py-2.5">Department</th>
+                  <th className="px-2.5 py-2.5">Priority</th>
+                  <th className="px-2.5 py-2.5">Due</th>
+                  <th className="px-2.5 py-2.5">Status</th>
+                  <th className="px-2.5 py-2.5 text-right">Open</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#f2ece2]">
@@ -659,55 +666,51 @@ function AllComplaintsContent() {
                       key={g.id}
                       onClick={() => {
                         setSelectedId(g.id);
+                        setShowRawMessage(false);
                         setOverrideDept(g.department_id);
                         setDrawerMsg(null);
                         setDrawerErr(null);
                       }}
                       className="cursor-pointer transition hover:bg-[#fdf9f4]"
                     >
-                      <td className="whitespace-nowrap px-3 py-2.5">
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-mono font-bold text-[#161614]">
+                      <td className="whitespace-nowrap px-2.5 py-2.5">
+                        <div className="flex items-center gap-1">
+                          <span className="font-mono text-[11px] font-bold text-[#161614]">
                             {g.tracking_code}
                           </span>
-                          {isNew && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[9px] font-bold text-emerald-800">
-                              <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
-                              NEW
-                            </span>
-                          )}
                           {(g.sensitive || g.identity_hiding) && (
                             <ShieldAlert className="h-3.5 w-3.5 text-rose-600" />
                           )}
                         </div>
                       </td>
-                      <td className="max-w-[200px] truncate px-3 py-2.5 font-medium text-[#1c1917]">
+                      <td className="max-w-[165px] truncate px-2.5 py-2.5 font-medium text-[#1c1917]" title={g.ai_summary || g.category_id}>
                         {g.ai_summary || g.category_id}
                       </td>
-                      <td className="whitespace-nowrap px-3 py-2.5 text-[#57534e]">
+                      <td className="whitespace-nowrap px-2.5 py-2.5 text-[#57534e]">
                         {g.broad_location_taluka}
                       </td>
-                      <td className="max-w-[140px] truncate px-3 py-2.5 text-[#44403c]">
-                        {deptNameMap.get(g.department_id) || g.department_id}
+                      <td className="max-w-[125px] truncate px-2.5 py-2.5 text-[#44403c]" title={deptNameMap.get(g.department_id) || g.department_id}>
+                        {(deptNameMap.get(g.department_id) || g.department_id).replace(/\s*Department\s*$/i, "")}
                       </td>
-                      <td className="whitespace-nowrap px-3 py-2.5">
+                      <td className="whitespace-nowrap px-2.5 py-2.5">
                         <PriorityBadge priority={g.priority} />
                       </td>
-                      <td className="whitespace-nowrap px-3 py-2.5">
+                      <td className="whitespace-nowrap px-2.5 py-2.5">
                         <span className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold ${sla.cls}`}>
                           {sla.text}
                         </span>
                       </td>
-                      <td className="whitespace-nowrap px-3 py-2.5">
+                      <td className="whitespace-nowrap px-2.5 py-2.5">
                         <StatusBadge status={g.status} />
                       </td>
-                      <td className="whitespace-nowrap px-3 py-2.5 text-right">
+                      <td className="whitespace-nowrap px-2.5 py-2.5 text-right">
                         <button
                           suppressHydrationWarning
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
                             setSelectedId(g.id);
+                            setShowRawMessage(false);
                             setOverrideDept(g.department_id);
                           }}
                           className="inline-flex items-center gap-1 rounded-full border border-[#d6cfc2] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#24221f] hover:border-[#cf6d39] hover:text-[#cf6d39]"
@@ -812,29 +815,64 @@ function AllComplaintsContent() {
                       </div>
                     )}
 
-                    {/* Complaint Info */}
-                    <section className="rounded-xl border border-[#ece5d8] bg-[#faf8f4] p-4">
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-[#78716c]">
-                        Complaint Information
-                      </p>
-                      <p className="mt-1.5 text-sm font-semibold leading-relaxed text-[#161614]">
-                        {g.ai_summary || d.complaint_text}
-                      </p>
-                      {d.complaint_text && d.complaint_text !== g.ai_summary && (
-                        <p className="mt-2 whitespace-pre-line text-xs text-[#57534e]">
-                          {d.complaint_text}
-                        </p>
-                      )}
-                      <p className="mt-2 font-mono text-[10px] text-[#78716c]">
-                        {new Date(d.submission_date || g.created_at).toLocaleString("en-IN")} · {g.category_id}
-                      </p>
-                    </section>
+                    {/* Clean Case Brief Card */}
+                    {(() => {
+                      const reviewReason = formatReviewReason(g.policy_gate_reason);
+                      return (
+                        <section className="space-y-3 rounded-xl border border-[#ece5d8] bg-[#faf8f4] p-4">
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="text-[10px] font-bold uppercase tracking-wider text-[#b95c2b]">
+                              Case Summary
+                            </p>
+                            <span className="font-mono text-[10px] text-[#78716c]">
+                              {new Date(d.submission_date || g.created_at).toLocaleDateString("en-IN", {
+                                day: "numeric",
+                                month: "short",
+                                year: "numeric",
+                              })}
+                            </span>
+                          </div>
+
+                          <p className="text-sm font-semibold leading-relaxed text-[#161614]">
+                            {g.ai_summary || d.complaint_text}
+                          </p>
+
+                          {reviewReason && (
+                            <div className="rounded-lg border border-amber-200 bg-amber-50/80 px-3 py-2 text-[11px] leading-relaxed text-amber-950">
+                              <span className="font-semibold">Why review is needed: </span>
+                              {reviewReason}
+                            </div>
+                          )}
+
+                          {d.complaint_text && d.complaint_text.trim() !== (g.ai_summary || "").trim() && (
+                            <div className="border-t border-[#e8e1d5] pt-2.5">
+                              <button
+                                suppressHydrationWarning
+                                type="button"
+                                onClick={() => setShowRawMessage((p) => !p)}
+                                className="text-[11px] font-semibold text-[#57534e] underline-offset-2 hover:text-[#161614] hover:underline"
+                              >
+                                {showRawMessage ? "Hide original citizen message" : "View original citizen message"}
+                              </button>
+                              {showRawMessage && (
+                                <p className="mt-2 whitespace-pre-line rounded-lg border border-[#e5ded2] bg-white p-3 text-xs leading-relaxed text-[#292524]">
+                                  {d.complaint_text}
+                                </p>
+                              )}
+                            </div>
+                          )}
+                        </section>
+                      );
+                    })()}
 
                     {/* Location & Assignment */}
                     <section className="grid grid-cols-2 gap-3 rounded-xl border border-[#ece5d8] p-4">
                       <div>
-                        <p className="text-[10px] text-[#78716c]">Taluka</p>
+                        <p className="text-[10px] text-[#78716c]">Area / Taluka</p>
                         <p className="mt-0.5 font-semibold text-[#161614]">{g.broad_location_taluka}</p>
+                        {g.broad_location_locality && g.broad_location_locality !== "Protected Locality" && (
+                          <p className="text-[11px] text-[#78716c]">{g.broad_location_locality}</p>
+                        )}
                       </div>
                       <div>
                         <p className="text-[10px] text-[#78716c]">Department</p>
@@ -849,9 +887,13 @@ function AllComplaintsContent() {
                         </p>
                       </div>
                       <div>
-                        <p className="text-[10px] text-[#78716c]">AI Confidence</p>
+                        <p className="text-[10px] text-[#78716c]">Due Date</p>
                         <p className="mt-0.5 font-mono font-semibold text-[#161614]">
-                          {g.ai_confidence !== null ? `${Math.round(g.ai_confidence * 100)}%` : "N/A"}
+                          {new Date(g.due_at).toLocaleDateString("en-IN", {
+                            day: "numeric",
+                            month: "short",
+                            year: "numeric",
+                          })}
                         </p>
                       </div>
                     </section>
@@ -943,20 +985,22 @@ function AllComplaintsContent() {
                       </section>
                     )}
 
-                    {/* Timeline */}
+                    {/* Clean Activity History */}
                     <section className="space-y-2">
                       <p className="text-[10px] font-bold uppercase tracking-wider text-[#78716c]">
-                        Complaint Timeline
+                        Activity History
                       </p>
                       {d.audit_logs.map((a) => (
                         <div key={a.id} className="rounded-lg border border-[#ece5d8] bg-white p-2.5">
                           <div className="flex items-center justify-between gap-2 font-semibold text-[#161614]">
-                            <span>{a.action_type.replaceAll("_", " ")}</span>
-                            <span className="font-mono text-[10px] text-[#78716c]">
-                              {a.actor.replaceAll("_", " ")}
+                            <span>{formatTimelineTitle(a.action_type)}</span>
+                            <span className="text-[10px] font-medium text-[#78716c]">
+                              {formatTimelineActor(a.actor)}
                             </span>
                           </div>
-                          <p className="mt-0.5 text-[11px] text-[#57534e]">{a.reasoning_summary}</p>
+                          <p className="mt-0.5 text-[11px] leading-relaxed text-[#57534e]">
+                            {formatReasoningSummary(a.reasoning_summary)}
+                          </p>
                         </div>
                       ))}
                     </section>
