@@ -86,16 +86,57 @@ function statusPillMeta(status: string, sensitive: boolean): { label: string; cl
   };
 }
 
+function formatTimelineTitle(actionType: string): string {
+  const key = (actionType || "").toUpperCase();
+  if (key.includes("HITL_APPROVE") || key.includes("APPROVE")) return "Approved for Action";
+  if (key.includes("HITL_GATE_PAUSED") || key.includes("GATE_PAUSED")) return "Sent for Officer Review";
+  if (key.includes("TRIAGE_AND_ROUTE") || key.includes("ROUTE")) return "Assigned to Department";
+  if (key.includes("REASSIGN")) return "Transferred to Department";
+  if (key.includes("ESCALAT")) return "Escalated for Priority Action";
+  if (key.includes("RESOLV")) return "Marked as Resolved";
+  if (key.includes("CLOSE")) return "Complaint Closed";
+  if (key.includes("REOPEN")) return "Reopened by Citizen";
+  if (key.includes("SUBMIT") || key.includes("CREATED")) return "Complaint Submitted";
+  if (key.includes("WORK_ORDER")) return "Action Order Created";
+  return actionType
+    .replaceAll("_", " ")
+    .toLowerCase()
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function formatTimelineActor(actor: string): string {
+  const key = (actor || "").toUpperCase();
+  if (key === "AI_SYSTEM" || key === "SYSTEM") return "System";
+  if (key.includes("ADMIN")) return "District Admin";
+  if (key.includes("DEPARTMENT")) return "Department";
+  if (key.includes("OFFICER")) return "Officer";
+  if (key.includes("CITIZEN")) return "Citizen";
+  return "Update";
+}
+
 function formatReasoningSummary(raw: string): string {
   const txt = (raw || "").trim();
   if (!txt) return "";
+  // Hide raw internal gate flags, UUIDs, and technical debug strings from admin UI.
+  if (txt.includes("VECTOR_RAG_UNAVAILABLE") || txt.toLowerCase().includes("vector similarity check")) {
+    return "This complaint was queued for manual verification by an officer.";
+  }
+  if (/Gate=|AutoResolved=|Precedents=|Duplicates=/i.test(txt)) {
+    return "Complaint details were checked and routed to the concerned department.";
+  }
+  if (/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.test(txt)) {
+    return txt
+      .replace(/Officer\s+[0-9a-f-]{36}\s+executed\s+APPROVE\.?/i, "An officer reviewed and approved this complaint.")
+      .replace(/Officer\s+[0-9a-f-]{36}\s+executed\s+REASSIGN\.?/i, "An officer transferred this complaint to another department.")
+      .replace(/Officer\s+[0-9a-f-]{36}\s+executed\s+ESCALATE\.?/i, "An officer escalated this complaint for urgent action.")
+      .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, "")
+      .trim();
+  }
   return txt
-    .replaceAll("VECTOR_RAG_UNAVAILABLE:HUMAN_VERIFICATION_RECOMMENDED", "Vector similarity check unavailable — queued for human verification.")
-    .replaceAll("VECTOR_RAG_UNAVAILABLE", "Vector similarity check unavailable")
-    .replaceAll("HUMAN_VERIFICATION_RECOMMENDED", "Human verification recommended")
-    .replaceAll("POLICY_SENSITIVE_HITL", "Sensitive case — routed for mandatory human review")
-    .replaceAll("LOW_CONFIDENCE_HITL", "Low AI confidence — routed for human review")
-    .replaceAll("DUPLICATE_CANDIDATE_FOUND", "Potential duplicate incident detected");
+    .replaceAll("HUMAN_VERIFICATION_RECOMMENDED", "Queued for officer review.")
+    .replaceAll("POLICY_SENSITIVE_HITL", "Sensitive complaint — sent for private officer review.")
+    .replaceAll("LOW_CONFIDENCE_HITL", "Queued for officer verification before routing.")
+    .replaceAll("DUPLICATE_CANDIDATE_FOUND", "Similar complaint found nearby — linked for review.");
 }
 
 function edgeStroke(status: string, sensitive: boolean) {
@@ -1101,7 +1142,10 @@ export function IncidentGraph({
           const grp = duplicateGroups.find((d) => d.key === selectedDuplicateKey);
           if (!grp) return null;
           return (
-            <aside className="absolute inset-y-3 right-4 z-30 flex w-[360px] max-w-[92%] flex-col overflow-hidden rounded-2xl border border-amber-300 bg-white shadow-2xl">
+            <aside
+              onWheel={(e) => e.stopPropagation()}
+              className="absolute inset-y-3 right-4 z-30 flex w-[380px] max-w-[92%] flex-col overflow-hidden rounded-2xl border border-amber-300 bg-white shadow-2xl"
+            >
               <div className="flex items-start justify-between gap-2 border-b border-amber-200 bg-amber-50/70 p-5 pb-3.5">
                 <div>
                   <p className="text-[10px] font-bold uppercase tracking-wider text-amber-800">
@@ -1162,8 +1206,11 @@ export function IncidentGraph({
 
         {/* Fixed Right Slide-Over Complaint Inspector */}
         {selectedComplaint && (
-          <aside className="absolute inset-y-3 right-4 z-30 flex w-[360px] max-w-[92%] flex-col overflow-hidden rounded-2xl border border-[#dfd7c8] bg-white shadow-2xl">
-            <div className="flex items-start justify-between gap-2 border-b border-[#eee8dc] p-5 pb-3.5">
+          <aside
+            onWheel={(e) => e.stopPropagation()}
+            className="absolute inset-y-3 right-4 z-30 flex w-[380px] max-w-[92%] flex-col overflow-hidden rounded-2xl border border-[#dfd7c8] bg-white shadow-2xl"
+          >
+            <div className="flex shrink-0 items-start justify-between gap-2 border-b border-[#eee8dc] p-5 pb-3.5">
               <div>
                 <p className="text-[10px] font-semibold uppercase tracking-wider text-[#78716c]">
                   Complaint Details
@@ -1183,7 +1230,7 @@ export function IncidentGraph({
               </button>
             </div>
 
-            <div className="flex-1 space-y-4 overflow-y-auto overflow-x-hidden p-5 text-xs">
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overflow-x-hidden overscroll-contain p-5 text-xs">
               <div className="flex flex-wrap items-center gap-2">
                 <StatusBadge status={selectedComplaint.status} />
                 <PriorityBadge priority={selectedComplaint.priority} />
@@ -1196,20 +1243,21 @@ export function IncidentGraph({
                 </div>
               )}
 
-              <div className="space-y-1.5 rounded-xl border border-[#eee8dc] bg-[#faf8f4] p-3">
+              <div className="space-y-2 rounded-xl border border-[#eee8dc] bg-[#faf8f4] p-3.5">
                 <p className="text-[10px] font-bold uppercase tracking-wider text-[#b95c2b]">
-                  AI Summary
+                  Complaint Description
                 </p>
-                <p className="break-words text-sm font-semibold leading-snug text-[#1c1917]">
-                  {selectedComplaint.ai_summary ||
-                    detailQ.data?.complaint_text ||
-                    "Standard grievance record."}
+                <p className="whitespace-pre-wrap break-words text-[13px] font-medium leading-relaxed text-[#1c1917]">
+                  {detailQ.data?.complaint_text ||
+                    selectedComplaint.ai_summary ||
+                    "Loading full complaint description…"}
                 </p>
                 {detailQ.data?.complaint_text &&
-                  detailQ.data.complaint_text !== selectedComplaint.ai_summary && (
-                    <p className="break-words border-t border-[#e9e2d7] pt-1.5 text-[11px] leading-relaxed text-[#57534e]">
-                      <span className="font-semibold text-[#78716c]">Citizen report: </span>
-                      {detailQ.data.complaint_text}
+                  selectedComplaint.ai_summary &&
+                  detailQ.data.complaint_text.trim() !== selectedComplaint.ai_summary.trim() && (
+                    <p className="break-words border-t border-[#e9e2d7] pt-2 text-[11px] leading-relaxed text-[#57534e]">
+                      <span className="font-semibold text-[#78716c]">Short summary: </span>
+                      {selectedComplaint.ai_summary}
                     </p>
                   )}
               </div>
@@ -1237,16 +1285,20 @@ export function IncidentGraph({
                   </dd>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <dt className="shrink-0 text-[#78716c]">SLA Due</dt>
+                  <dt className="shrink-0 text-[#78716c]">Due Date</dt>
                   <dd className="font-mono font-semibold text-[#161614]">
-                    {new Date(selectedComplaint.due_at).toLocaleDateString("en-IN")}
+                    {new Date(selectedComplaint.due_at).toLocaleDateString("en-IN", {
+                      day: "numeric",
+                      month: "short",
+                      year: "numeric",
+                    })}
                   </dd>
                 </div>
               </dl>
 
               <div className="border-t border-[#eee8dc] pt-3">
                 <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-[#78716c]">
-                  Status Timeline
+                  Activity History
                 </p>
                 {detailQ.isLoading && (
                   <div className="h-16 animate-pulse rounded-lg bg-[#f3efe8]" />
@@ -1256,9 +1308,9 @@ export function IncidentGraph({
                     {detailQ.data.audit_logs.slice(0, 6).map((a) => (
                       <div key={a.id} className="overflow-hidden rounded-lg bg-[#f7f3ec] p-2.5">
                         <div className="flex items-center justify-between gap-2 font-semibold text-[#161614]">
-                          <span className="min-w-0 truncate">{a.action_type.replaceAll("_", " ")}</span>
-                          <span className="shrink-0 font-mono text-[10px] text-[#78716c]">
-                            {a.actor.replaceAll("_", " ")}
+                          <span className="min-w-0 truncate">{formatTimelineTitle(a.action_type)}</span>
+                          <span className="shrink-0 text-[10px] font-medium text-[#78716c]">
+                            {formatTimelineActor(a.actor)}
                           </span>
                         </div>
                         <p className="mt-1 whitespace-normal [overflow-wrap:anywhere] text-[11px] leading-relaxed text-[#57534e]">
@@ -1271,7 +1323,7 @@ export function IncidentGraph({
               </div>
             </div>
 
-            <div className="border-t border-[#eee8dc] p-4">
+            <div className="shrink-0 border-t border-[#eee8dc] p-4">
               <Link
                 href={`/officer/grievances/${selectedComplaint.id}`}
                 className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#24221f] py-2.5 text-xs font-semibold text-white transition hover:bg-[#cf6d39]"

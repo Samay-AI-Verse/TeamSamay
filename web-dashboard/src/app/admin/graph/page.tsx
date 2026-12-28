@@ -14,13 +14,13 @@ function GraphContent() {
   const initialSearch = initialDept || initialTaluka || searchParams.get("q") || "";
 
   const grievancesQ = useQuery({
-    queryKey: ["admin-graph-full"],
+    queryKey: ["grievances-list", 200],
     queryFn: () => {
       const p = new URLSearchParams();
       p.set("limit", "200");
       return api.listGrievances(p);
     },
-    staleTime: 30_000,
+    staleTime: 60_000,
   });
   const deptsQ = useQuery({
     queryKey: ["departments-list"],

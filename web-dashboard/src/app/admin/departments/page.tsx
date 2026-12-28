@@ -32,15 +32,27 @@ import type { DepartmentManagementSummary } from "@/types/api";
 
 function getDeptIcon(name: string) {
   const low = name.toLowerCase();
-  if (low.includes("water")) return { Icon: Droplets, tone: "bg-sky-500/20 text-sky-300" };
-  if (low.includes("sanitation") || low.includes("clean")) return { Icon: Trash2, tone: "bg-emerald-500/20 text-emerald-300" };
-  if (low.includes("electric") || low.includes("light") || low.includes("power")) return { Icon: Zap, tone: "bg-amber-500/20 text-amber-300" };
-  if (low.includes("health")) return { Icon: HeartPulse, tone: "bg-rose-500/20 text-rose-300" };
-  if (low.includes("public works") || low.includes("road")) return { Icon: Wrench, tone: "bg-orange-500/20 text-orange-300" };
-  if (low.includes("police") || low.includes("safety") || low.includes("women") || low.includes("child")) return { Icon: Shield, tone: "bg-indigo-500/20 text-indigo-300" };
-  if (low.includes("agri")) return { Icon: Wheat, tone: "bg-lime-500/20 text-lime-300" };
-  if (low.includes("disaster")) return { Icon: Sparkles, tone: "bg-red-500/20 text-red-300" };
-  return { Icon: Building2, tone: "bg-white/10 text-[#d6d1c8]" };
+  if (low.includes("water")) return { Icon: Droplets, tone: "border-sky-400/50 text-sky-400" };
+  if (low.includes("sanitation") || low.includes("clean")) return { Icon: Trash2, tone: "border-emerald-400/50 text-emerald-400" };
+  if (low.includes("electric") || low.includes("light") || low.includes("power")) return { Icon: Zap, tone: "border-amber-400/50 text-amber-400" };
+  if (low.includes("health")) return { Icon: HeartPulse, tone: "border-rose-400/50 text-rose-400" };
+  if (low.includes("public works") || low.includes("road")) return { Icon: Wrench, tone: "border-orange-400/50 text-orange-400" };
+  if (low.includes("police") || low.includes("safety") || low.includes("women") || low.includes("child")) return { Icon: Shield, tone: "border-indigo-400/50 text-indigo-400" };
+  if (low.includes("agri")) return { Icon: Wheat, tone: "border-lime-400/50 text-lime-400" };
+  if (low.includes("disaster")) return { Icon: Sparkles, tone: "border-red-400/50 text-red-400" };
+  return { Icon: Building2, tone: "border-white/20 text-[#d6d1c8]" };
+}
+
+function formatMonthLabel(ym: string): string {
+  const parts = ym.split("-");
+  if (parts.length !== 2) return ym;
+  const year = Number(parts[0]);
+  const monthIdx = Number(parts[1]) - 1;
+  if (Number.isNaN(year) || Number.isNaN(monthIdx) || monthIdx < 0 || monthIdx > 11) return ym;
+  return new Date(year, monthIdx, 1).toLocaleDateString("en-IN", {
+    month: "short",
+    year: "numeric",
+  });
 }
 
 function statusDotClass(s: DepartmentManagementSummary["operational_status"]): string {
@@ -127,7 +139,6 @@ export default function DepartmentsManagementPage() {
   const [activeMonthIdx, setActiveMonthIdx] = useState<number | null>(null);
   const [chartMetric, setChartMetric] = useState<"assigned" | "resolved">("assigned");
   const [tableTab, setTableTab] = useState<"complaints" | "talukas" | "staff">("complaints");
-  const [complaintStatus, setComplaintStatus] = useState("");
   const [showCreate, setShowCreate] = useState(false);
   const [newId, setNewId] = useState("");
   const [newName, setNewName] = useState("");
@@ -193,18 +204,7 @@ export default function DepartmentsManagementPage() {
     queryKey: ["department-management-detail", activeId],
     queryFn: () => api.getDepartmentManagement(activeId!),
     enabled: Boolean(activeId),
-    staleTime: 20_000,
-  });
-
-  const deptComplaintsQ = useQuery({
-    queryKey: ["department-inline-complaints", activeId],
-    queryFn: () => {
-      const p = new URLSearchParams();
-      if (activeId) p.set("department_id", activeId);
-      return api.listGrievances(p);
-    },
-    enabled: Boolean(activeId),
-    staleTime: 20_000,
+    staleTime: 60_000,
   });
 
   const d = detailQ.data;
@@ -217,12 +217,6 @@ export default function DepartmentsManagementPage() {
     activeMonthIdx !== null && trends[activeMonthIdx]
       ? activeMonthIdx
       : Math.max(0, trends.length - 1);
-
-  const visibleComplaints = useMemo(() => {
-    const all = (deptComplaintsQ.data || []).filter((g) => g.department_id === activeId);
-    if (!complaintStatus) return all;
-    return all.filter((g) => g.status === complaintStatus);
-  }, [deptComplaintsQ.data, activeId, complaintStatus]);
 
   // Unified Inner Sidebar Extension (lives INSIDE the single dark rounded sidebar!)
   const deptSidebarPanel = (
@@ -280,31 +274,32 @@ export default function DepartmentsManagementPage() {
               <button
                 suppressHydrationWarning
                 type="button"
+                title={item.department_name}
                 onClick={() => {
                   setSelectedDeptId(item.department_id);
                   setActiveMonthIdx(null);
                 }}
                 className={`flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-left transition ${
-                  isAct ? "bg-[#352f29] ring-1 ring-[#cf6d39]/60" : "hover:bg-white/[0.05]"
+                  isAct ? "bg-[#352f29] ring-1 ring-[#cf6d39]/50" : "hover:bg-white/[0.05]"
                 }`}
               >
                 <span
-                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
-                    isAct ? "bg-[#cf6d39] text-white" : tone
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border bg-transparent ${
+                    isAct ? "border-[#cf6d39] text-[#cf6d39]" : tone
                   }`}
                 >
                   <DeptIcon className="h-4 w-4" />
                 </span>
                 <div className="min-w-0 flex-1">
                   <p
-                    className={`truncate text-xs font-semibold ${
+                    className={`line-clamp-2 text-xs font-semibold leading-snug ${
                       isAct ? "text-white" : "text-[#e8e3da]"
                     }`}
                   >
                     {item.department_name}
                   </p>
-                  <p className="truncate text-[10px] text-[#9c958c]">
-                    {item.department_head?.full_name || item.department_id}
+                  <p className="mt-0.5 truncate text-[10px] text-[#9c958c]">
+                    {item.department_head?.full_name || "No head assigned"}
                   </p>
                 </div>
                 <span className="shrink-0 rounded-full bg-white/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-[#e8e3da]">
@@ -345,8 +340,30 @@ export default function DepartmentsManagementPage() {
         </div>
 
         {listQ.isError && (
-          <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-800">
-            {listQ.error.message}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-800">
+            <span>{listQ.error.message}</span>
+            <button
+              suppressHydrationWarning
+              type="button"
+              onClick={() => listQ.refetch()}
+              className="rounded-full bg-[#24221f] px-3 py-1 font-semibold text-white hover:bg-[#cf6d39]"
+            >
+              Retry
+            </button>
+          </div>
+        )}
+
+        {detailQ.isError && !d && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-800">
+            <span>{detailQ.error.message}</span>
+            <button
+              suppressHydrationWarning
+              type="button"
+              onClick={() => detailQ.refetch()}
+              className="rounded-full bg-[#24221f] px-3 py-1 font-semibold text-white hover:bg-[#cf6d39]"
+            >
+              Retry
+            </button>
           </div>
         )}
 
@@ -521,38 +538,42 @@ export default function DepartmentsManagementPage() {
                     No monthly trend data yet.
                   </div>
                 ) : (
-                  <div className="mt-5 flex h-48 items-end justify-around gap-3 px-2 pt-8">
+                  <div className="mt-5 flex h-48 items-end justify-around gap-3 border-b border-[#ece5d8] px-2 pb-2 pt-8">
                     {trends.map((m, idx) => {
                       const val = chartMetric === "assigned" ? m.assigned : m.resolved;
                       const pct = Math.max(val > 0 ? 12 : 4, Math.round((val / maxTrend) * 100));
                       const isSel = idx === selectedBarIdx;
+                      const monthLabel = formatMonthLabel(m.month);
                       return (
                         <button
                           key={m.month}
                           suppressHydrationWarning
                           type="button"
+                          title={`${monthLabel}: ${val} ${chartMetric}`}
                           onClick={() => setActiveMonthIdx(idx)}
                           className="group relative flex h-full flex-1 flex-col items-center justify-end gap-2 focus:outline-none"
                         >
-                          {isSel && (
-                            <span className="absolute -top-7 whitespace-nowrap rounded-full bg-[#1e1d1a] px-2.5 py-1 font-mono text-[10px] font-bold text-white shadow-sm">
-                              {val} {chartMetric}
-                            </span>
-                          )}
-                          <div className="flex h-full w-full max-w-[44px] items-end rounded-xl bg-[#f3efe8] p-0.5">
+                          <span
+                            className={`absolute -top-7 whitespace-nowrap rounded-full bg-[#1e1d1a] px-2.5 py-1 text-[10px] font-bold text-white shadow-sm transition-opacity ${
+                              isSel ? "opacity-100" : "opacity-0 group-hover:opacity-100"
+                            }`}
+                          >
+                            {monthLabel} · {val} {chartMetric}
+                          </span>
+                          <div className="flex h-full w-full max-w-[56px] items-end rounded-xl bg-[#f3efe8] p-0.5">
                             <div
                               className={`w-full rounded-[10px] transition-all duration-300 ${
                                 isSel
-                                  ? "bg-[#1e1d1a]"
+                                  ? "bg-[#cf6d39]"
                                   : chartMetric === "resolved"
                                     ? "bg-emerald-500/80 group-hover:bg-emerald-600"
-                                    : "bg-[#cf6d39]/75 group-hover:bg-[#cf6d39]"
+                                    : "bg-[#64748b]/75 group-hover:bg-[#cf6d39]"
                               }`}
                               style={{ height: `${pct}%` }}
                             />
                           </div>
-                          <span className="font-mono text-[10px] text-[#78716c]">
-                            {m.month.slice(2)}
+                          <span className="whitespace-nowrap text-[11px] font-medium text-[#57534e]">
+                            {monthLabel}
                           </span>
                         </button>
                       );
@@ -665,6 +686,9 @@ export default function DepartmentsManagementPage() {
 
               {tableTab === "talukas" && (
                 <div className="overflow-x-auto">
+                  <p className="mb-2 text-[11px] text-[#78716c]">
+                    Click any taluka to view its complaints in {d.department_name}.
+                  </p>
                   <table className="w-full border-collapse text-left text-xs">
                     <thead>
                       <tr className="border-b border-[#ece5d8] text-[11px] font-semibold text-[#78716c]">
@@ -672,26 +696,47 @@ export default function DepartmentsManagementPage() {
                         <th className="py-2.5 pr-4">Total</th>
                         <th className="py-2.5 pr-4">Active</th>
                         <th className="py-2.5 pr-4">Resolved</th>
-                        <th className="py-2.5 text-right">Overdue</th>
+                        <th className="py-2.5 pr-4 text-right">Overdue</th>
+                        <th className="py-2.5 text-right">Action</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#f2ece2]">
-                      {d.taluka_workload.slice(0, 12).map((t) => (
-                        <tr key={t.taluka} className="hover:bg-[#faf8f4]">
+                      {d.taluka_workload.map((t) => (
+                        <tr key={t.taluka} className="transition hover:bg-[#faf8f4]">
                           <td className="py-2.5 pr-4 font-semibold text-[#161614]">{t.taluka}</td>
                           <td className="py-2.5 pr-4 font-mono text-[#57534e]">{t.total}</td>
                           <td className="py-2.5 pr-4">
-                            <span className="rounded-full bg-[#fdf3ec] px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#b95c2b]">
+                            <span
+                              className={`rounded-full px-2.5 py-0.5 font-mono text-[11px] font-semibold ${
+                                t.active > 0
+                                  ? "bg-[#fdf3ec] text-[#b95c2b]"
+                                  : "bg-[#f3efe8] text-[#8e887f]"
+                              }`}
+                            >
                               {t.active} active
                             </span>
                           </td>
                           <td className="py-2.5 pr-4">
-                            <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-emerald-700">
+                            <span
+                              className={`rounded-full px-2.5 py-0.5 font-mono text-[11px] font-semibold ${
+                                t.resolved > 0
+                                  ? "bg-emerald-50 text-emerald-700"
+                                  : "bg-[#f3efe8] text-[#8e887f]"
+                              }`}
+                            >
                               {t.resolved} done
                             </span>
                           </td>
-                          <td className="py-2.5 text-right font-mono font-semibold text-rose-700">
+                          <td className="py-2.5 pr-4 text-right font-mono font-semibold text-rose-700">
                             {t.overdue > 0 ? t.overdue : "—"}
+                          </td>
+                          <td className="py-2.5 text-right">
+                            <Link
+                              href={`/officer/queue?dept=${encodeURIComponent(d.department_id)}&taluka=${encodeURIComponent(t.taluka)}`}
+                              className="inline-flex items-center gap-1 rounded-full border border-[#e0d8c8] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#292524] transition hover:border-[#cf6d39] hover:text-[#b95c2b]"
+                            >
+                              View <ArrowRight className="h-3 w-3" />
+                            </Link>
                           </td>
                         </tr>
                       ))}

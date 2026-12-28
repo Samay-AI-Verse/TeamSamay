@@ -310,21 +310,21 @@ export default function AdminOverviewPage() {
   const overviewQ = useQuery({
     queryKey: ["admin-overview"],
     queryFn: api.getAnalytics,
-    staleTime: 30_000,
+    staleTime: 60_000,
   });
   const alertsQ = useQuery({
     queryKey: ["sla-alerts"],
     queryFn: api.listSlaAlerts,
-    staleTime: 30_000,
+    staleTime: 60_000,
   });
   const grievancesQ = useQuery({
-    queryKey: ["overview-trend-grievances"],
+    queryKey: ["grievances-list", 200],
     queryFn: () => {
       const p = new URLSearchParams();
       p.set("limit", "200");
       return api.listGrievances(p);
     },
-    staleTime: 30_000,
+    staleTime: 60_000,
   });
 
   const scanMut = useMutation({
@@ -366,6 +366,26 @@ export default function AdminOverviewPage() {
               ))}
             </div>
             <div className="h-64 animate-pulse rounded-2xl bg-[#e6dfd4]" />
+          </div>
+        )}
+
+        {overviewQ.isError && !o && (
+          <div className="flex flex-col items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50/90 p-6 text-sm text-rose-900">
+            <p className="font-bold">Could not load dashboard overview</p>
+            <p className="text-xs text-rose-800">{overviewQ.error.message}</p>
+            <button
+              suppressHydrationWarning
+              type="button"
+              onClick={() => {
+                overviewQ.refetch();
+                alertsQ.refetch();
+                grievancesQ.refetch();
+              }}
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#24221f] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#cf6d39]"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              Retry
+            </button>
           </div>
         )}
 
@@ -469,27 +489,34 @@ export default function AdminOverviewPage() {
                   </Link>
                 </div>
 
-                <div className="mt-6 flex h-56 items-end justify-around gap-3 px-1 pt-9">
+                <div className="mt-6 flex h-60 items-end justify-around gap-3 px-1 pt-9">
                   {topDepts.map((d, idx) => {
                     const pct = Math.max(
                       d.open_count > 0 ? 12 : 4,
                       Math.round((d.open_count / maxOpen) * 100)
                     );
                     const isSel = idx === selectedDeptBar;
+                    const shortName = d.department_name
+                      .replace(/\s*Department\s*$/i, "")
+                      .replace(/\s*Cell\s*$/i, "")
+                      .trim();
                     return (
                       <button
                         key={d.department_id}
                         suppressHydrationWarning
                         type="button"
+                        title={`${d.department_name} — ${d.open_count} open`}
                         onClick={() => setSelectedDeptBar(idx)}
                         className="group relative flex h-full flex-1 flex-col items-center justify-end gap-2 focus:outline-none"
                       >
-                        {isSel && (
-                          <span className="absolute -top-8 whitespace-nowrap rounded-full bg-[#1e1d1a] px-2.5 py-1 text-[10px] font-bold text-white shadow-sm">
-                            {d.department_name.split(" ")[0]} · {d.open_count} open
-                          </span>
-                        )}
-                        <div className="flex h-full w-full max-w-[46px] items-end rounded-xl bg-[#f3efe8] p-0.5">
+                        <span
+                          className={`pointer-events-none absolute -top-8 z-10 whitespace-nowrap rounded-full bg-[#1e1d1a] px-2.5 py-1 text-[10px] font-bold text-white shadow-sm transition-opacity ${
+                            isSel ? "opacity-100" : "opacity-0 group-hover:opacity-100"
+                          }`}
+                        >
+                          {shortName} · {d.open_count} open
+                        </span>
+                        <div className="flex h-full w-full max-w-[52px] items-end rounded-xl bg-[#f3efe8] p-0.5">
                           <div
                             className={`w-full rounded-[10px] transition-all duration-300 ${
                               isSel
@@ -501,8 +528,8 @@ export default function AdminOverviewPage() {
                             style={{ height: `${pct}%` }}
                           />
                         </div>
-                        <span className="w-full truncate text-center font-mono text-[10px] text-[#78716c]">
-                          {d.department_id}
+                        <span className="line-clamp-2 min-h-[26px] w-full text-center text-[10px] font-medium leading-tight text-[#57534e]">
+                          {shortName}
                         </span>
                       </button>
                     );

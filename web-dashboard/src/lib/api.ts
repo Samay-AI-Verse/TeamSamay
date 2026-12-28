@@ -41,22 +41,58 @@ const API_BASE =
     ? "/api/v1"
     : configuredApiBase || "http://localhost:8000/api/v1";
 
-async function fetchBackend(url: string, init: RequestInit): Promise<Response> {
+async function fetchBackend(url: string, init: RequestInit, timeoutMs = 25_000): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const externalSignal = init.signal;
+  const onAbort = () => controller.abort();
+  if (externalSignal) {
+    if (externalSignal.aborted) controller.abort();
+    else externalSignal.addEventListener("abort", onAbort, { once: true });
+  }
   try {
-    return await fetch(url, init);
+    return await fetch(url, { ...init, signal: controller.signal });
   } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") {
+      throw new Error(
+        "Request timed out. The server may be waking up or busy — please try again."
+      );
+    }
     if (error instanceof TypeError) {
       throw new Error(
         `Could not reach the backend at ${url}. Check that the backend is running, the frontend API URL is correct, and CORS allows this frontend.`
       );
     }
     throw error;
+  } finally {
+    clearTimeout(timer);
+    if (externalSignal) externalSignal.removeEventListener("abort", onAbort);
   }
 }
 
 export function getStoredToken(): string | null {
   if (typeof window === "undefined") return null;
   return window.sessionStorage.getItem("samadhan_token");
+}
+
+export function getStoredUser(): UserProfile | null {
+  if (typeof window === "undefined") return null;
+  const raw = window.sessionStorage.getItem("samadhan_user");
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as UserProfile;
+  } catch {
+    return null;
+  }
+}
+
+export function setStoredUser(user: UserProfile | null): void {
+  if (typeof window === "undefined") return;
+  if (user) {
+    window.sessionStorage.setItem("samadhan_user", JSON.stringify(user));
+  } else {
+    window.sessionStorage.removeItem("samadhan_user");
+  }
 }
 
 export function setStoredToken(token: string | null): void {
@@ -99,6 +135,7 @@ async function refreshStoredSession(): Promise<TokenResponse> {
         if (!res.ok) {
           setStoredToken(null);
           setStoredRefreshToken(null);
+          setStoredUser(null);
           const errorBody = await res.json().catch(() => ({ detail: res.statusText }));
           const detail = errorBody?.detail;
           throw new Error(typeof detail === "string" ? detail : "Your session has expired. Please sign in again.");
@@ -121,15 +158,22 @@ async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (token) {
     headers.set("Authorization", `Bearer ${token}`);
   }
-  if (!(init.body instanceof FormData) && !headers.has("Content-Type")) {
+  const isMultipart = init.body instanceof FormData;
+  if (!isMultipart && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
+  const timeoutMs =
+    isMultipart || path.startsWith("/grievances/intake-draft") ? 90_000 : 25_000;
 
-  let res = await fetchBackend(`${API_BASE}${path}`, {
-    ...init,
-    headers,
-    cache: "no-store",
-  });
+  let res = await fetchBackend(
+    `${API_BASE}${path}`,
+    {
+      ...init,
+      headers,
+      cache: "no-store",
+    },
+    timeoutMs
+  );
 
   if (
     res.status === 401 &&
@@ -139,11 +183,15 @@ async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
   ) {
     const refreshed = await refreshStoredSession();
     headers.set("Authorization", `Bearer ${refreshed.access_token}`);
-    res = await fetchBackend(`${API_BASE}${path}`, {
-      ...init,
-      headers,
-      cache: "no-store",
-    });
+    res = await fetchBackend(
+      `${API_BASE}${path}`,
+      {
+        ...init,
+        headers,
+        cache: "no-store",
+      },
+      timeoutMs
+    );
   }
 
   if (!res.ok) {
@@ -264,6 +312,19 @@ export const api = {
     apiFetch<OfficerRosterItem[]>(
       departmentId ? `/auth/officers?department_id=${encodeURIComponent(departmentId)}` : "/auth/officers"
     ),
+  createOfficer: (payload: {
+    full_name: string;
+    email: string;
+    password: string;
+    phone_number: string;
+    department_id?: string;
+    designation?: string;
+    employee_id?: string;
+  }) =>
+    apiFetch<OfficerRosterItem>("/auth/officers", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
   decideOfficerRequest: (id: string, decision: "APPROVE" | "REJECT") =>
     apiFetch<OfficialAccountItem>(`/auth/officer-requests/${id}`, {
       method: "PATCH",

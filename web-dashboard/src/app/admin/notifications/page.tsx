@@ -84,7 +84,9 @@ export default function NotificationsPage() {
         out.push({
           id: `rev-${a.id}`,
           kind: "review",
-          title: `Human review required · ${a.tracking_code}`,
+          title: a.sensitive
+            ? `Protected case verification · ${a.tracking_code}`
+            : `Exception verification · ${a.tracking_code}`,
           body: a.ai_summary || a.reason_code,
           time: a.created_at,
           href: `/officer/grievances/${a.grievance_id}`,
