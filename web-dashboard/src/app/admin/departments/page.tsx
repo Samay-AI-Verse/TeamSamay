@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { AdminShell } from "@/components/AdminShell";
+import { MonthlyDailyLineChart } from "@/components/MonthlyDailyLineChart";
 import { PriorityBadge, StatusBadge } from "@/components/Badges";
 import type { DepartmentManagementSummary } from "@/types/api";
 
@@ -137,6 +138,7 @@ export default function DepartmentsManagementPage() {
   const [search, setSearch] = useState("");
   const [selectedDeptId, setSelectedDeptId] = useState<string | null>(null);
   const [activeMonthIdx, setActiveMonthIdx] = useState<number | null>(null);
+  const [drilledMonthKey, setDrilledMonthKey] = useState<string | null>(null);
   const [chartMetric, setChartMetric] = useState<"assigned" | "resolved">("assigned");
   const [tableTab, setTableTab] = useState<"complaints" | "talukas" | "staff">("complaints");
   const [showCreate, setShowCreate] = useState(false);
@@ -204,6 +206,18 @@ export default function DepartmentsManagementPage() {
     queryKey: ["department-management-detail", activeId],
     queryFn: () => api.getDepartmentManagement(activeId!),
     enabled: Boolean(activeId),
+    staleTime: 60_000,
+  });
+
+  const deptGrievancesQ = useQuery({
+    queryKey: ["department-grievances-trend", activeId],
+    queryFn: () => {
+      const p = new URLSearchParams();
+      if (activeId) p.set("department_id", activeId);
+      p.set("limit", "200");
+      return api.listGrievances(p);
+    },
+    enabled: Boolean(activeId && drilledMonthKey),
     staleTime: 60_000,
   });
 
@@ -277,6 +291,7 @@ export default function DepartmentsManagementPage() {
                 title={item.department_name}
                 onClick={() => {
                   setSelectedDeptId(item.department_id);
+                  setDrilledMonthKey(null);
                   setActiveMonthIdx(null);
                 }}
                 className={`flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-left transition ${
@@ -327,6 +342,7 @@ export default function DepartmentsManagementPage() {
             value={activeId || ""}
             onChange={(e) => {
               setSelectedDeptId(e.target.value);
+              setDrilledMonthKey(null);
               setActiveMonthIdx(null);
             }}
             className="w-full rounded-full border border-[#d6cfc2] bg-white px-4 py-2 text-xs font-semibold text-[#161614]"
@@ -507,78 +523,97 @@ export default function DepartmentsManagementPage() {
             {/* Charts Row */}
             <div className="grid gap-4 lg:grid-cols-12">
               <div className="rounded-2xl border border-[#e5ded2] bg-white p-5 shadow-xs lg:col-span-8">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-sm font-bold text-[#161614]">Monthly Cases</h2>
-                  <div className="inline-flex rounded-full border border-[#e5ded2] bg-[#faf8f4] p-0.5 text-[11px]">
-                    <button
-                      suppressHydrationWarning
-                      type="button"
-                      onClick={() => setChartMetric("assigned")}
-                      className={`rounded-full px-3 py-1 font-semibold transition ${
-                        chartMetric === "assigned" ? "bg-[#24221f] text-white" : "text-[#78716c]"
-                      }`}
-                    >
-                      Assigned
-                    </button>
-                    <button
-                      suppressHydrationWarning
-                      type="button"
-                      onClick={() => setChartMetric("resolved")}
-                      className={`rounded-full px-3 py-1 font-semibold transition ${
-                        chartMetric === "resolved" ? "bg-[#24221f] text-white" : "text-[#78716c]"
-                      }`}
-                    >
-                      Resolved
-                    </button>
-                  </div>
-                </div>
-
-                {trends.length === 0 ? (
-                  <div className="flex h-48 items-center justify-center text-xs text-[#78716c]">
-                    No monthly trend data yet.
-                  </div>
+                {drilledMonthKey ? (
+                  <MonthlyDailyLineChart
+                    monthKey={drilledMonthKey}
+                    monthLabel={formatMonthLabel(drilledMonthKey)}
+                    metric={chartMetric}
+                    grievances={deptGrievancesQ.data || []}
+                    loading={deptGrievancesQ.isLoading}
+                    onBack={() => setDrilledMonthKey(null)}
+                    onChangeMetric={setChartMetric}
+                  />
                 ) : (
-                  <div className="mt-5 flex h-48 items-end justify-around gap-3 border-b border-[#ece5d8] px-2 pb-2 pt-8">
-                    {trends.map((m, idx) => {
-                      const val = chartMetric === "assigned" ? m.assigned : m.resolved;
-                      const pct = Math.max(val > 0 ? 12 : 4, Math.round((val / maxTrend) * 100));
-                      const isSel = idx === selectedBarIdx;
-                      const monthLabel = formatMonthLabel(m.month);
-                      return (
+                  <>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <h2 className="text-sm font-bold text-[#161614]">Monthly Cases</h2>
+                        <p className="text-[10px] text-[#8e887f]">Click a month bar to view daily line chart</p>
+                      </div>
+                      <div className="inline-flex rounded-full border border-[#e5ded2] bg-[#faf8f4] p-0.5 text-[11px]">
                         <button
-                          key={m.month}
                           suppressHydrationWarning
                           type="button"
-                          title={`${monthLabel}: ${val} ${chartMetric}`}
-                          onClick={() => setActiveMonthIdx(idx)}
-                          className="group relative flex h-full flex-1 flex-col items-center justify-end gap-2 focus:outline-none"
+                          onClick={() => setChartMetric("assigned")}
+                          className={`rounded-full px-3 py-1 font-semibold transition ${
+                            chartMetric === "assigned" ? "bg-[#24221f] text-white" : "text-[#78716c]"
+                          }`}
                         >
-                          <span
-                            className={`absolute -top-7 whitespace-nowrap rounded-full bg-[#1e1d1a] px-2.5 py-1 text-[10px] font-bold text-white shadow-sm transition-opacity ${
-                              isSel ? "opacity-100" : "opacity-0 group-hover:opacity-100"
-                            }`}
-                          >
-                            {monthLabel} · {val} {chartMetric}
-                          </span>
-                          <div className="flex h-full w-full max-w-[56px] items-end rounded-xl bg-[#f3efe8] p-0.5">
-                            <div
-                              className={`w-full rounded-[10px] transition-all duration-300 ${
-                                isSel
-                                  ? "bg-[#cf6d39]"
-                                  : chartMetric === "resolved"
-                                    ? "bg-emerald-500/80 group-hover:bg-emerald-600"
-                                    : "bg-[#64748b]/75 group-hover:bg-[#cf6d39]"
-                              }`}
-                              style={{ height: `${pct}%` }}
-                            />
-                          </div>
-                          <span className="whitespace-nowrap text-[11px] font-medium text-[#57534e]">
-                            {monthLabel}
-                          </span>
+                          Assigned
                         </button>
-                      );
-                    })}
-                  </div>
+                        <button
+                          suppressHydrationWarning
+                          type="button"
+                          onClick={() => setChartMetric("resolved")}
+                          className={`rounded-full px-3 py-1 font-semibold transition ${
+                            chartMetric === "resolved" ? "bg-[#24221f] text-white" : "text-[#78716c]"
+                          }`}
+                        >
+                          Resolved
+                        </button>
+                      </div>
+                    </div>
+
+                    {trends.length === 0 ? (
+                      <div className="flex h-48 items-center justify-center text-xs text-[#78716c]">
+                        No monthly trend data yet.
+                      </div>
+                    ) : (
+                      <div className="mt-5 flex h-48 items-end justify-around gap-3 border-b border-[#ece5d8] px-2 pb-2 pt-8">
+                        {trends.map((m, idx) => {
+                          const val = chartMetric === "assigned" ? m.assigned : m.resolved;
+                          const pct = Math.max(val > 0 ? 12 : 4, Math.round((val / maxTrend) * 100));
+                          const isSel = idx === selectedBarIdx;
+                          const monthLabel = formatMonthLabel(m.month);
+                          return (
+                            <button
+                              key={m.month}
+                              suppressHydrationWarning
+                              type="button"
+                              onClick={() => {
+                                setActiveMonthIdx(idx);
+                                setDrilledMonthKey(m.month);
+                              }}
+                              className="group relative flex h-full flex-1 flex-col items-center justify-end gap-2 focus:outline-none"
+                            >
+                              <span
+                                className={`pointer-events-none absolute -top-7 whitespace-nowrap rounded-full bg-[#1e1d1a] px-2.5 py-1 text-[10px] font-bold text-white shadow-sm transition-opacity ${
+                                  isSel ? "opacity-100" : "opacity-0 group-hover:opacity-100"
+                                }`}
+                              >
+                                {monthLabel} · {val} {chartMetric} · View daily →
+                              </span>
+                              <div className="flex h-full w-full max-w-[56px] items-end rounded-xl bg-[#f3efe8] p-0.5 transition group-hover:ring-2 group-hover:ring-[#cf6d39]/30">
+                                <div
+                                  className={`w-full rounded-[10px] transition-all duration-300 ${
+                                    isSel
+                                      ? "bg-[#cf6d39]"
+                                      : chartMetric === "resolved"
+                                        ? "bg-emerald-500/80 group-hover:bg-emerald-600"
+                                        : "bg-[#64748b]/75 group-hover:bg-[#cf6d39]"
+                                  }`}
+                                  style={{ height: `${pct}%` }}
+                                />
+                              </div>
+                              <span className="whitespace-nowrap text-[11px] font-medium text-[#57534e]">
+                                {monthLabel}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
 
