@@ -523,7 +523,7 @@ def _handle_message(
             return action_reply, None
         staff_status_match = _STAFF_STATUS_COMMAND.fullmatch(message)
         staff_track_match = _TRACK_COMMAND.fullmatch(message)
-        if staff_status_match is not None or staff_track_match is not None:
+        if upper in {"CHECK STATUS", "STATUS"} or staff_status_match is not None or staff_track_match is not None:
             code = (
                 staff_status_match.group(1)
                 if staff_status_match and staff_status_match.group(1)
