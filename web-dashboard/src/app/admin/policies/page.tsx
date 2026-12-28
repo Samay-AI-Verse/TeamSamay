@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -17,15 +17,15 @@ export default function AdminPoliciesPage() {
       subtitle="Single Source of Truth governing SLA deadlines, sensitive escalation, and identity protection"
     >
       <div className="space-y-5">
-        <section className="overflow-hidden rounded-[16px] border border-[#e0d9cc] bg-[#faf8f4]">
+        <section className="overflow-hidden rounded-[16px] border border-[#edf1f7] bg-[#f7f9fc]">
           <div className="border-b border-[#e6dfd4] px-5 py-3">
-            <h2 className="text-sm font-bold text-[#161614]">
+            <h2 className="text-sm font-bold text-[#14161a]">
               Category Policy Rules ({catsQ.data?.length ?? 0})
             </h2>
           </div>
           <div className="no-scrollbar overflow-x-auto">
             <table className="min-w-full divide-y divide-[#e6dfd4] text-left text-xs">
-              <thead className="bg-[#f3efe8] font-mono text-[10px] uppercase text-[#78716c]">
+              <thead className="bg-[#f4f6f9] font-mono text-[10px] uppercase text-[#6e7682]">
                 <tr>
                   <th className="px-4 py-2.5">ID</th>
                   <th className="px-4 py-2.5">Category / Subcategory</th>
@@ -37,22 +37,22 @@ export default function AdminPoliciesPage() {
               </thead>
               <tbody className="divide-y divide-[#ece6dc]">
                 {catsQ.data?.map((c) => (
-                  <tr key={c.category_id} className="hover:bg-[#f3efe8]/60">
-                    <td className="px-4 py-2.5 font-mono font-bold text-[#161614]">
+                  <tr key={c.category_id} className="hover:bg-[#f4f6f9]/60">
+                    <td className="px-4 py-2.5 font-mono font-bold text-[#14161a]">
                       {c.category_id}
                     </td>
                     <td className="px-4 py-2.5">
-                      <div className="font-semibold text-[#161614]">{c.category}</div>
-                      <div className="text-[#78716c]">{c.subcategory}</div>
+                      <div className="font-semibold text-[#14161a]">{c.category}</div>
+                      <div className="text-[#6e7682]">{c.subcategory}</div>
                     </td>
-                    <td className="px-4 py-2.5 font-mono text-[#44403c]">
+                    <td className="px-4 py-2.5 font-mono text-[#374151]">
                       {c.responsible_department_id}
                     </td>
-                    <td className="px-4 py-2.5 font-mono text-[#44403c]">{c.sla_days}d</td>
+                    <td className="px-4 py-2.5 font-mono text-[#374151]">{c.sla_days}d</td>
                     <td className="px-4 py-2.5">
                       <PolicyGateBadge sensitive={c.sensitive} identityHiding={c.identity_hiding} />
                     </td>
-                    <td className="px-4 py-2.5 font-medium text-[#292524]">
+                    <td className="px-4 py-2.5 font-medium text-[#1f2937]">
                       {c.auto_resolution_allowed ? "Allowed" : "Blocked (Mandatory HITL)"}
                     </td>
                   </tr>
@@ -62,15 +62,15 @@ export default function AdminPoliciesPage() {
           </div>
         </section>
 
-        <section className="overflow-hidden rounded-[16px] border border-[#e0d9cc] bg-[#faf8f4]">
+        <section className="overflow-hidden rounded-[16px] border border-[#edf1f7] bg-[#f7f9fc]">
           <div className="border-b border-[#e6dfd4] px-5 py-3">
-            <h2 className="text-sm font-bold text-[#161614]">
+            <h2 className="text-sm font-bold text-[#14161a]">
               Department Routing Channels ({deptsQ.data?.length ?? 0})
             </h2>
           </div>
           <div className="no-scrollbar overflow-x-auto">
             <table className="min-w-full divide-y divide-[#e6dfd4] text-left text-xs">
-              <thead className="bg-[#f3efe8] font-mono text-[10px] uppercase text-[#78716c]">
+              <thead className="bg-[#f4f6f9] font-mono text-[10px] uppercase text-[#6e7682]">
                 <tr>
                   <th className="px-4 py-2.5">ID</th>
                   <th className="px-4 py-2.5">Department</th>
@@ -80,15 +80,15 @@ export default function AdminPoliciesPage() {
               </thead>
               <tbody className="divide-y divide-[#ece6dc]">
                 {deptsQ.data?.map((d) => (
-                  <tr key={d.department_id} className="hover:bg-[#f3efe8]/60">
-                    <td className="px-4 py-2.5 font-mono font-bold text-[#161614]">
+                  <tr key={d.department_id} className="hover:bg-[#f4f6f9]/60">
+                    <td className="px-4 py-2.5 font-mono font-bold text-[#14161a]">
                       {d.department_id}
                     </td>
-                    <td className="px-4 py-2.5 font-semibold text-[#161614]">
+                    <td className="px-4 py-2.5 font-semibold text-[#14161a]">
                       {d.department_name}
                     </td>
-                    <td className="px-4 py-2.5 font-mono text-[#44403c]">{d.mock_webhook_id}</td>
-                    <td className="px-4 py-2.5 font-mono text-[#78716c]">{d.contact_email_demo}</td>
+                    <td className="px-4 py-2.5 font-mono text-[#374151]">{d.mock_webhook_id}</td>
+                    <td className="px-4 py-2.5 font-mono text-[#6e7682]">{d.contact_email_demo}</td>
                   </tr>
                 ))}
               </tbody>

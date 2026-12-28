@@ -14,7 +14,6 @@ interface Segment {
   color: string;
   trackBg: string;
   badgeCls: string;
-  hoverBorder: string;
 }
 
 export function CitizenOverviewChart({
@@ -45,10 +44,9 @@ export function CitizenOverviewChart({
         subtitle: "Assigned to a department",
         value: active,
         pct: pctOf(active),
-        color: "#cf6d39",
-        trackBg: "#f9ece4",
-        badgeCls: "bg-[#fdf1e9] text-[#b45322]",
-        hoverBorder: "hover:border-[#cf6d39]/60",
+        color: "#8fb3e8",
+        trackBg: "#edf2fa",
+        badgeCls: "bg-[#eaf1fb] text-[#3b6eb5]",
       },
       {
         key: "Pending Human Review",
@@ -56,10 +54,9 @@ export function CitizenOverviewChart({
         subtitle: "Officer check in queue",
         value: review,
         pct: pctOf(review),
-        color: "#44403c",
-        trackBg: "#ebe8e4",
-        badgeCls: "bg-[#efede9] text-[#44403c]",
-        hoverBorder: "hover:border-[#44403c]/45",
+        color: "#e5b3ce",
+        trackBg: "#f9edf4",
+        badgeCls: "bg-[#f9edf4] text-[#9b4875]",
       },
       {
         key: "Resolved",
@@ -67,10 +64,9 @@ export function CitizenOverviewChart({
         subtitle: "Resolved complaints",
         value: resolved,
         pct: pctOf(resolved),
-        color: "#059669",
-        trackBg: "#e6f5ef",
-        badgeCls: "bg-emerald-50 text-emerald-700",
-        hoverBorder: "hover:border-emerald-500/50",
+        color: "#3fb86a",
+        trackBg: "#e3f5e8",
+        badgeCls: "bg-[#e3f5e8] text-[#217a3e]",
       },
     ];
   }, [active, review, resolved, safeTotal]);
@@ -78,7 +74,6 @@ export function CitizenOverviewChart({
   const activeSeg = hovered ? segments.find((s) => s.key === hovered) || null : null;
   const resolutionRate = safeTotal > 0 ? Math.round((resolved / safeTotal) * 100) : 0;
 
-  // Donut ring geometry
   const size = 172;
   const stroke = 16;
   const r = (size - stroke) / 2 - 4;
@@ -88,14 +83,14 @@ export function CitizenOverviewChart({
   let cursor = 0;
 
   return (
-    <div className="rounded-[20px] border border-[#e2dacb] bg-[#faf8f4] p-5 shadow-[0_8px_28px_-20px_rgba(28,25,23,0.28)] sm:p-6">
+    <div className="rounded-[22px] bg-white p-5 shadow-[0_2px_14px_rgba(17,24,39,0.035)] sm:p-6">
       {/* Header */}
       <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-[15px] font-bold tracking-tight text-[#161614]">
+          <h2 className="text-[16px] font-semibold tracking-tight text-[#14161a]">
             Complaint Overview
           </h2>
-          <p className="mt-0.5 text-xs text-[#78716c]">
+          <p className="mt-0.5 text-xs text-[#6e7682]">
             Live status distribution of your submitted grievances
           </p>
         </div>
@@ -103,7 +98,7 @@ export function CitizenOverviewChart({
           suppressHydrationWarning
           type="button"
           onClick={onViewAll}
-          className="inline-flex items-center gap-1 rounded-full border border-[#d6cfc2] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#cf6d39] transition hover:border-[#cf6d39] hover:bg-[#fdf6f1]"
+          className="inline-flex items-center gap-1 rounded-full bg-[#f4f6f9] px-3.5 py-1.5 text-xs font-semibold text-[#14161a] transition hover:bg-[#eaf1fb] hover:text-[#3b6eb5]"
         >
           View all <ArrowRight className="h-3.5 w-3.5" />
         </button>
@@ -111,7 +106,6 @@ export function CitizenOverviewChart({
 
       {/* Main Chart + Breakdown Grid */}
       <div className="grid grid-cols-1 items-center gap-5 sm:grid-cols-12">
-        {/* Left: Interactive Segmented Radial Donut */}
         <div
           className="flex flex-col items-center justify-center sm:col-span-5"
           onMouseLeave={() => setHovered(null)}
@@ -125,17 +119,15 @@ export function CitizenOverviewChart({
               role="img"
               aria-label={`Complaint status donut chart: ${active} in progress, ${review} waiting for review, ${resolved} completed`}
             >
-              {/* Subtle base ring */}
               <circle
                 cx={size / 2}
                 cy={size / 2}
                 r={r}
                 fill="none"
-                stroke="#ece5d8"
+                stroke="#edf2fa"
                 strokeWidth={stroke}
               />
 
-              {/* Animated status arcs */}
               {safeTotal > 0 &&
                 segments.map((seg) => {
                   if (seg.value <= 0) return null;
@@ -172,34 +164,31 @@ export function CitizenOverviewChart({
                 })}
             </svg>
 
-            {/* Center KPI Readout */}
             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-5 text-center">
               <span
-                className="font-mono text-[32px] font-bold leading-none tracking-tight text-[#161614] transition-all duration-200"
+                className="text-[32px] font-bold leading-none tracking-tight text-[#14161a] transition-all duration-200"
                 style={activeSeg ? { color: activeSeg.color } : undefined}
               >
                 {activeSeg ? activeSeg.value : safeTotal}
               </span>
-              <span className="mt-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-[#78716c]">
+              <span className="mt-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-[#6e7682]">
                 {activeSeg ? `${activeSeg.pct}% of total` : "Total filed"}
               </span>
               {activeSeg && (
-                <span className="mt-0.5 line-clamp-1 text-[10px] font-medium text-[#57534e]">
+                <span className="mt-0.5 line-clamp-1 text-[10px] font-medium text-[#6e7682]">
                   {activeSeg.label}
                 </span>
               )}
             </div>
           </div>
 
-          {/* Subtle status summary caption */}
-          <p className="mt-1.5 text-center text-[11px] font-medium text-[#78716c]">
+          <p className="mt-1.5 text-center text-[11px] font-medium text-[#6e7682]">
             {safeTotal === 0
               ? "No complaints filed yet"
               : `${resolutionRate}% resolution rate`}
           </p>
         </div>
 
-        {/* Right: Interactive Status Breakdown Rows */}
         <div
           className="flex flex-col gap-2.5 sm:col-span-7"
           onMouseLeave={() => setHovered(null)}
@@ -213,40 +202,39 @@ export function CitizenOverviewChart({
                 type="button"
                 onMouseEnter={() => setHovered(seg.key)}
                 onClick={() => onSelectStatus(seg.key)}
-                className={`group rounded-2xl border bg-white px-4 py-3 text-left transition-all duration-200 ${
+                className={`group rounded-2xl px-4 py-3 text-left transition-all duration-200 ${
                   isFocus
-                    ? "border-[#cfc5b5] shadow-sm ring-1 ring-black/5"
-                    : `border-[#e8e1d5] ${seg.hoverBorder}`
+                    ? "bg-[#f4f7fc]"
+                    : "bg-[#f8f9fb] hover:bg-[#f4f7fc]"
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex min-w-0 items-center gap-2">
+                  <div className="flex min-w-0 items-center gap-2.5">
                     <span
                       className="h-2.5 w-2.5 shrink-0 rounded-full"
                       style={{ backgroundColor: seg.color }}
                     />
                     <div className="min-w-0">
-                      <p className="truncate text-[13px] font-semibold text-[#161614]">
+                      <p className="truncate text-[13px] font-semibold text-[#14161a]">
                         {seg.label}
                       </p>
-                      <p className="truncate text-[11px] text-[#78716c]">
+                      <p className="truncate text-[11px] text-[#6e7682]">
                         {seg.subtitle}
                       </p>
                     </div>
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
-                    <span className="font-mono text-xl font-bold text-[#161614]">
+                    <span className="text-xl font-bold text-[#14161a]">
                       {seg.value}
                     </span>
                     <span
-                      className={`min-w-[38px] rounded-full px-2 py-0.5 text-center font-mono text-[10px] font-bold ${seg.badgeCls}`}
+                      className={`min-w-[40px] rounded-full px-2 py-0.5 text-center text-[10px] font-semibold ${seg.badgeCls}`}
                     >
                       {seg.pct}%
                     </span>
                   </div>
                 </div>
 
-                {/* Smooth proportional progress track */}
                 <div
                   className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full"
                   style={{ backgroundColor: seg.trackBg }}
@@ -265,13 +253,12 @@ export function CitizenOverviewChart({
         </div>
       </div>
 
-      {/* Bottom slim footer */}
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[#e8e1d5] pt-3 text-xs text-[#57534e]">
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-2 pt-3 text-xs text-[#6e7682]">
         <span>
           Total filed:{" "}
-          <strong className="font-mono text-[#161614]">{safeTotal}</strong>
+          <strong className="text-[#14161a]">{safeTotal}</strong>
           {safeTotal > 0 && (
-            <span className="ml-2 text-[#78716c]">
+            <span className="ml-2 text-[#9aa2ae]">
               · {resolved > 0 ? `${resolved} resolved so far` : "Live updates appear as officers respond"}
             </span>
           )}
@@ -280,7 +267,7 @@ export function CitizenOverviewChart({
           suppressHydrationWarning
           type="button"
           onClick={onViewAll}
-          className="inline-flex items-center gap-1 font-semibold text-[#cf6d39] transition hover:underline"
+          className="inline-flex items-center gap-1 font-semibold text-[#3b6eb5] transition hover:underline"
         >
           Track status details <ArrowRight className="h-3.5 w-3.5" />
         </button>

@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState } from "react";
 import Link from "next/link";
@@ -42,10 +42,10 @@ function DepartmentBadges({
       {depts.map((d) => (
         <span
           key={`${d.id}-${d.name}`}
-          className="inline-flex items-center gap-1 rounded-full border border-[#dfd7c8] bg-white px-2.5 py-0.5 text-[11px] font-medium text-[#44403c]"
+          className="inline-flex items-center gap-1 rounded-full border border-[#e3e8f0] bg-white px-2.5 py-0.5 text-[11px] font-medium text-[#374151]"
         >
-          <Building2 className="h-3 w-3 text-[#cf6d39]" />
-          {d.name} <span className="font-mono text-[10px] text-[#78716c]">({d.id})</span>
+          <Building2 className="h-3 w-3 text-[#5a8bd6]" />
+          {d.name} <span className="font-mono text-[10px] text-[#6e7682]">({d.id})</span>
         </span>
       ))}
     </div>
@@ -110,21 +110,21 @@ function EditOfficialModal({
       onClick={onClose}
     >
       <div
-        className="max-h-[90dvh] w-full max-w-xl overflow-y-auto rounded-2xl border border-[#dfd7c8] bg-white p-6 shadow-2xl"
+        className="max-h-[90dvh] w-full max-w-xl overflow-y-auto rounded-2xl border border-[#e3e8f0] bg-white p-6 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-3 border-b border-[#eee8dc] pb-3.5">
+        <div className="flex items-start justify-between gap-3 border-b border-[#edf1f7] pb-3.5">
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-wider text-[#b95c2b]">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-[#4273be]">
               Manual Update
             </p>
-            <h2 className="mt-0.5 text-lg font-bold text-[#161614]">Edit Official Details</h2>
-            <p className="text-xs text-[#78716c]">{official.email}</p>
+            <h2 className="mt-0.5 text-lg font-bold text-[#14161a]">Edit Official Details</h2>
+            <p className="text-xs text-[#6e7682]">{official.email}</p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-[#78716c] hover:bg-[#f3efe8]"
+            className="rounded-lg p-1.5 text-[#6e7682] hover:bg-[#f4f6f9]"
           >
             <X className="h-4 w-4" />
           </button>
@@ -156,7 +156,7 @@ function EditOfficialModal({
                 minLength={2}
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                className="w-full rounded-xl border border-[#d6cfc2] bg-[#faf8f4] px-3 py-2 outline-none focus:border-[#cf6d39] focus:bg-white"
+                className="w-full rounded-xl border border-[#e2e8f0] bg-[#f7f9fc] px-3 py-2 outline-none focus:border-[#5a8bd6] focus:bg-white"
               />
             </div>
             <div>
@@ -169,7 +169,7 @@ function EditOfficialModal({
                 placeholder="98XXXXXXXX"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
-                className="w-full rounded-xl border border-[#d6cfc2] bg-[#faf8f4] px-3 py-2 outline-none focus:border-[#cf6d39] focus:bg-white"
+                className="w-full rounded-xl border border-[#e2e8f0] bg-[#f7f9fc] px-3 py-2 outline-none focus:border-[#5a8bd6] focus:bg-white"
               />
             </div>
             <div>
@@ -178,7 +178,7 @@ function EditOfficialModal({
                 value={designation}
                 onChange={(e) => setDesignation(e.target.value)}
                 placeholder="e.g. Junior Engineer"
-                className="w-full rounded-xl border border-[#d6cfc2] bg-[#faf8f4] px-3 py-2 outline-none focus:border-[#cf6d39] focus:bg-white"
+                className="w-full rounded-xl border border-[#e2e8f0] bg-[#f7f9fc] px-3 py-2 outline-none focus:border-[#5a8bd6] focus:bg-white"
               />
             </div>
             <div>
@@ -187,7 +187,7 @@ function EditOfficialModal({
                 value={employeeId}
                 onChange={(e) => setEmployeeId(e.target.value)}
                 placeholder="e.g. PWD-102"
-                className="w-full rounded-xl border border-[#d6cfc2] bg-[#faf8f4] px-3 py-2 outline-none focus:border-[#cf6d39] focus:bg-white"
+                className="w-full rounded-xl border border-[#e2e8f0] bg-[#f7f9fc] px-3 py-2 outline-none focus:border-[#5a8bd6] focus:bg-white"
               />
             </div>
             <div>
@@ -201,7 +201,7 @@ function EditOfficialModal({
                     setSelectedDeptIds([selectedDeptIds[0]]);
                   }
                 }}
-                className="w-full rounded-xl border border-[#d6cfc2] bg-[#faf8f4] px-3 py-2 outline-none focus:border-[#cf6d39]"
+                className="w-full rounded-xl border border-[#e2e8f0] bg-[#f7f9fc] px-3 py-2 outline-none focus:border-[#5a8bd6]"
               >
                 <option value="OFFICER">Officer</option>
                 <option value="DEPARTMENT">Department Head</option>
@@ -212,7 +212,7 @@ function EditOfficialModal({
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value as "PENDING" | "APPROVED" | "REJECTED")}
-                className="w-full rounded-xl border border-[#d6cfc2] bg-[#faf8f4] px-3 py-2 outline-none focus:border-[#cf6d39]"
+                className="w-full rounded-xl border border-[#e2e8f0] bg-[#f7f9fc] px-3 py-2 outline-none focus:border-[#5a8bd6]"
               >
                 <option value="APPROVED">Approved</option>
                 <option value="PENDING">Pending</option>
@@ -227,7 +227,7 @@ function EditOfficialModal({
                 ? `Assigned Departments (${selectedDeptIds.length} selected)`
                 : "Assigned Department"}
             </label>
-            <div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto rounded-xl border border-[#e5ded2] bg-[#faf8f4] p-2.5">
+            <div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto rounded-xl border border-[#edf1f7] bg-[#f7f9fc] p-2.5">
               {departments.map((d) => {
                 const active = selectedDeptIds.includes(d.department_id);
                 return (
@@ -237,8 +237,8 @@ function EditOfficialModal({
                     onClick={() => toggleDept(d.department_id)}
                     className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
                       active
-                        ? "border-[#24221f] bg-[#24221f] text-white"
-                        : "border-[#d6cfc2] bg-white text-[#44403c] hover:border-[#cf6d39]"
+                        ? "border-[#121316] bg-[#121316] text-white"
+                        : "border-[#e2e8f0] bg-white text-[#374151] hover:border-[#5a8bd6]"
                     }`}
                   >
                     {active && <Check className="h-3 w-3" />}
@@ -257,14 +257,14 @@ function EditOfficialModal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-full border border-[#d6cfc2] bg-white px-4 py-2 font-semibold text-[#44403c]"
+              className="rounded-full border border-[#e2e8f0] bg-white px-4 py-2 font-semibold text-[#374151]"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={busy || selectedDeptIds.length === 0}
-              className="rounded-full bg-[#24221f] px-5 py-2 font-semibold text-white transition hover:bg-[#cf6d39] disabled:opacity-50"
+              className="rounded-full bg-[#121316] px-5 py-2 font-semibold text-white transition hover:bg-[#5a8bd6] disabled:opacity-50"
             >
               {busy ? "Saving…" : "Save Changes"}
             </button>
@@ -289,16 +289,16 @@ function RequestCard({
   onEdit: (item: OfficialAccountItem) => void;
 }) {
   return (
-    <article className="rounded-xl border border-[#e0d9cc] bg-[#faf8f4] p-4 shadow-sm">
+    <article className="rounded-xl border border-[#edf1f7] bg-[#f7f9fc] p-4 shadow-sm">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="font-semibold text-[#161614]">{request.full_name}</p>
-          <p className="mt-1 text-xs text-[#78716c]">
+          <p className="font-semibold text-[#14161a]">{request.full_name}</p>
+          <p className="mt-1 text-xs text-[#6e7682]">
             {request.email}
             {request.phone_number ? ` · WhatsApp: +91 ${request.phone_number}` : ""}
           </p>
           {(request.designation || request.employee_id) && (
-            <p className="mt-1 text-xs text-[#57534e]">
+            <p className="mt-1 text-xs text-[#5f6773]">
               {request.designation || "Designation not provided"}
               {request.employee_id && !/^n\/?a$/i.test(request.employee_id.trim())
                 ? ` · Employee ID: ${request.employee_id}`
@@ -330,7 +330,7 @@ function RequestCard({
           type="button"
           disabled={busy}
           onClick={() => onEdit(request)}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-[#d6cfc2] bg-white px-3 py-2 text-xs font-semibold text-[#292524] hover:border-[#cf6d39]"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-[#e2e8f0] bg-white px-3 py-2 text-xs font-semibold text-[#1f2937] hover:border-[#5a8bd6]"
         >
           <Pencil className="h-3.5 w-3.5" /> Edit
         </button>
@@ -358,17 +358,17 @@ function RosterCard({
   const showEmpId = Boolean(empId) && !/^n\/?a$/i.test(empId);
 
   return (
-    <div className="rounded-xl border border-[#e0d9cc] bg-white p-4 shadow-sm">
+    <div className="rounded-xl border border-[#edf1f7] bg-white p-4 shadow-sm">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="truncate font-semibold text-[#161614]">{officer.full_name}</p>
-          <p className="mt-0.5 truncate text-xs text-[#78716c]">{officer.email}</p>
+          <p className="truncate font-semibold text-[#14161a]">{officer.full_name}</p>
+          <p className="mt-0.5 truncate text-xs text-[#6e7682]">{officer.email}</p>
           {officer.phone_number && (
             <p className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-emerald-800">
               <Phone className="h-3 w-3" /> +91 {officer.phone_number}
             </p>
           )}
-          <p className="mt-1 text-[11px] text-[#57534e]">
+          <p className="mt-1 text-[11px] text-[#5f6773]">
             {officer.designation || "Duty Officer"}
             {showEmpId ? ` · ${empId}` : ""}
           </p>
@@ -381,7 +381,7 @@ function RosterCard({
           <button
             type="button"
             onClick={() => onEdit(officer)}
-            className="inline-flex items-center gap-1 rounded-lg border border-[#d6cfc2] bg-[#faf8f4] px-2.5 py-1 text-[11px] font-semibold text-[#292524] hover:border-[#cf6d39]"
+            className="inline-flex items-center gap-1 rounded-lg border border-[#e2e8f0] bg-[#f7f9fc] px-2.5 py-1 text-[11px] font-semibold text-[#1f2937] hover:border-[#5a8bd6]"
           >
             <Pencil className="h-3 w-3" /> Edit
           </button>
@@ -528,14 +528,14 @@ export default function AccessRequestsPage() {
           </div>
         )}
 
-        <div className="flex flex-wrap gap-2 border-b border-[#e0d9cc] pb-3">
+        <div className="flex flex-wrap gap-2 border-b border-[#edf1f7] pb-3">
           <button
             type="button"
             onClick={() => setTab("roster")}
             className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition ${
               tab === "roster"
-                ? "bg-[#161614] text-white"
-                : "border border-[#e0d9cc] bg-white text-[#57534e] hover:bg-[#f5f2eb]"
+                ? "bg-[#14161a] text-white"
+                : "border border-[#edf1f7] bg-white text-[#5f6773] hover:bg-[#f5f2eb]"
             }`}
           >
             <BadgeCheck className="h-3.5 w-3.5" /> All Officers ({approvedOfficerCount})
@@ -545,8 +545,8 @@ export default function AccessRequestsPage() {
             onClick={() => setTab("all-depts")}
             className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition ${
               tab === "all-depts"
-                ? "bg-[#161614] text-white"
-                : "border border-[#e0d9cc] bg-white text-[#57534e] hover:bg-[#f5f2eb]"
+                ? "bg-[#14161a] text-white"
+                : "border border-[#edf1f7] bg-white text-[#5f6773] hover:bg-[#f5f2eb]"
             }`}
           >
             <Building2 className="h-3.5 w-3.5" /> All Departments ({totalDeptCount})
@@ -556,8 +556,8 @@ export default function AccessRequestsPage() {
             onClick={() => setTab("officers")}
             className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition ${
               tab === "officers"
-                ? "bg-[#161614] text-white"
-                : "border border-[#e0d9cc] bg-white text-[#57534e] hover:bg-[#f5f2eb]"
+                ? "bg-[#14161a] text-white"
+                : "border border-[#edf1f7] bg-white text-[#5f6773] hover:bg-[#f5f2eb]"
             }`}
           >
             <Users className="h-3.5 w-3.5" /> Officer Requests
@@ -570,8 +570,8 @@ export default function AccessRequestsPage() {
             onClick={() => setTab("departments")}
             className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition ${
               tab === "departments"
-                ? "bg-[#161614] text-white"
-                : "border border-[#e0d9cc] bg-white text-[#57534e] hover:bg-[#f5f2eb]"
+                ? "bg-[#14161a] text-white"
+                : "border border-[#edf1f7] bg-white text-[#5f6773] hover:bg-[#f5f2eb]"
             }`}
           >
             <Building2 className="h-3.5 w-3.5" /> Dept Requests
@@ -589,14 +589,14 @@ export default function AccessRequestsPage() {
 
         {tab === "roster" && (
           <div className="space-y-3">
-            {officerRoster.isLoading && <p className="text-sm text-[#78716c]">Loading officers…</p>}
+            {officerRoster.isLoading && <p className="text-sm text-[#6e7682]">Loading officers…</p>}
             {officerRoster.isError && (
               <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-800">
                 {officerRoster.error.message}
               </p>
             )}
             {!officerRoster.isLoading && approvedOfficerCount === 0 && (
-              <p className="rounded-xl border border-dashed border-[#d6cfc2] p-8 text-center text-sm text-[#78716c]">
+              <p className="rounded-xl border border-dashed border-[#e2e8f0] p-8 text-center text-sm text-[#6e7682]">
                 No approved officers found yet.
               </p>
             )}
@@ -618,29 +618,29 @@ export default function AccessRequestsPage() {
         {tab === "all-depts" && (
           <div className="grid gap-3 md:grid-cols-2">
             {allDeptsMgmt.isLoading && (
-              <p className="text-sm text-[#78716c]">Loading departments…</p>
+              <p className="text-sm text-[#6e7682]">Loading departments…</p>
             )}
             {allDeptsMgmt.data?.map((dept) => (
               <article
                 key={dept.department_id}
-                className="flex flex-col justify-between rounded-xl border border-[#e0d9cc] bg-white p-4 shadow-sm"
+                className="flex flex-col justify-between rounded-xl border border-[#edf1f7] bg-white p-4 shadow-sm"
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <p className="font-bold text-[#161614]">{dept.department_name}</p>
-                      <p className="font-mono text-[11px] text-[#78716c]">{dept.department_id}</p>
+                      <p className="font-bold text-[#14161a]">{dept.department_name}</p>
+                      <p className="font-mono text-[11px] text-[#6e7682]">{dept.department_id}</p>
                     </div>
-                    <span className="rounded-full bg-[#f3efe8] px-2.5 py-0.5 text-[10px] font-bold text-[#44403c]">
+                    <span className="rounded-full bg-[#f4f6f9] px-2.5 py-0.5 text-[10px] font-bold text-[#374151]">
                       {dept.approved_officers} officers
                     </span>
                   </div>
                   {dept.department_head ? (
-                    <p className="mt-2 text-xs text-[#57534e]">
+                    <p className="mt-2 text-xs text-[#5f6773]">
                       Head: <strong>{dept.department_head.full_name}</strong> ({dept.department_head.email})
                     </p>
                   ) : (
-                    <p className="mt-2 text-xs text-[#78716c]">No department head assigned yet.</p>
+                    <p className="mt-2 text-xs text-[#6e7682]">No department head assigned yet.</p>
                   )}
                   <div className="mt-3 flex flex-wrap gap-2 text-[11px]">
                     <span className="rounded-full bg-blue-50 px-2.5 py-0.5 font-semibold text-blue-800">
@@ -656,10 +656,10 @@ export default function AccessRequestsPage() {
                     )}
                   </div>
                 </div>
-                <div className="mt-3.5 border-t border-[#f0ebe2] pt-3 text-right">
+                <div className="mt-3.5 border-t border-[#eef2f7] pt-3 text-right">
                   <Link
                     href={`/admin/departments/${encodeURIComponent(dept.department_id)}`}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#cf6d39] hover:underline"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#5a8bd6] hover:underline"
                   >
                     Manage Department <ArrowRight className="h-3.5 w-3.5" />
                   </Link>
@@ -671,14 +671,14 @@ export default function AccessRequestsPage() {
 
         {tab === "officers" && (
           <div className="space-y-3">
-            {officerRequests.isLoading && <p className="text-sm text-[#78716c]">Loading officer requests…</p>}
+            {officerRequests.isLoading && <p className="text-sm text-[#6e7682]">Loading officer requests…</p>}
             {officerRequests.isError && (
               <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-800">
                 {officerRequests.error.message}
               </p>
             )}
             {!officerRequests.isLoading && pendingOfficerCount === 0 && (
-              <p className="rounded-xl border border-dashed border-[#d6cfc2] p-8 text-center text-sm text-[#78716c]">
+              <p className="rounded-xl border border-dashed border-[#e2e8f0] p-8 text-center text-sm text-[#6e7682]">
                 No officer access requests are waiting for review.
               </p>
             )}
@@ -700,14 +700,14 @@ export default function AccessRequestsPage() {
 
         {tab === "departments" && (
           <div className="space-y-3">
-            {departmentRequests.isLoading && <p className="text-sm text-[#78716c]">Loading department requests…</p>}
+            {departmentRequests.isLoading && <p className="text-sm text-[#6e7682]">Loading department requests…</p>}
             {departmentRequests.isError && (
               <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-800">
                 {departmentRequests.error.message}
               </p>
             )}
             {!departmentRequests.isLoading && pendingDeptCount === 0 && (
-              <p className="rounded-xl border border-dashed border-[#d6cfc2] p-8 text-center text-sm text-[#78716c]">
+              <p className="rounded-xl border border-dashed border-[#e2e8f0] p-8 text-center text-sm text-[#6e7682]">
                 No department access requests are waiting for review.
               </p>
             )}

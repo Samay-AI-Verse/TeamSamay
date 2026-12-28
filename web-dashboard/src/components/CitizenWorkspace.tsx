@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -197,8 +197,8 @@ function ComplaintDonut({
 
   const slices = [
     { key: "resolved", value: resolved, color: "#16a34a" },
-    { key: "review", value: review, color: "#44403c" },
-    { key: "active", value: active, color: "#cf6d39" },
+    { key: "review", value: review, color: "#374151" },
+    { key: "active", value: active, color: "#5a8bd6" },
   ].filter((s) => s.value > 0);
 
   const safeTotal = total > 0 ? total : 1;
@@ -227,7 +227,7 @@ function ComplaintDonut({
         key={s.key}
         d={d}
         fill={s.color}
-        stroke="#faf8f4"
+        stroke="#f7f9fc"
         strokeWidth={2.5}
         strokeLinejoin="round"
         className="transition-all duration-500"
@@ -245,13 +245,13 @@ function ComplaintDonut({
         ) : (
           paths
         )}
-        <circle cx={cx} cy={cy} r={24} fill="#faf8f4" />
+        <circle cx={cx} cy={cy} r={24} fill="#f7f9fc" />
       </svg>
       <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center leading-none">
-        <span className="font-mono text-sm font-bold text-[#161614]">
+        <span className="font-mono text-sm font-bold text-[#14161a]">
           {total > 0 ? `${resolvedPct}%` : "0"}
         </span>
-        <span className="mt-0.5 text-[9px] font-medium uppercase tracking-wide text-[#78716c]">
+        <span className="mt-0.5 text-[9px] font-medium uppercase tracking-wide text-[#6e7682]">
           done
         </span>
       </div>
@@ -262,10 +262,10 @@ function ComplaintDonut({
 function ChatMessageSkeleton() {
   return (
     <div className="flex items-start gap-3">
-      <div className="w-full max-w-[440px] space-y-2.5 rounded-[14px] border border-[#e3ddd2] bg-[#faf8f4] px-4 py-3.5">
+      <div className="w-full max-w-[440px] space-y-2.5 rounded-[14px] border border-[#e3ddd2] bg-[#f7f9fc] px-4 py-3.5">
         <div className="h-2.5 w-[86%] animate-pulse rounded-full bg-[#e4ddd1]" />
         <div className="h-2.5 w-[68%] animate-pulse rounded-full bg-[#ebe5da]" />
-        <div className="h-2.5 w-[44%] animate-pulse rounded-full bg-[#f0ebe2]" />
+        <div className="h-2.5 w-[44%] animate-pulse rounded-full bg-[#eef2f7]" />
       </div>
     </div>
   );
@@ -833,14 +833,14 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
   if (!user) {
     return (
       <div className="flex min-h-dvh items-center justify-center bg-[#121210] p-4">
-        <div className="w-full max-w-md rounded-[16px] bg-[#f3efe8] p-6 text-center shadow-xl">
-          <h2 className="text-lg font-bold text-[#161614]">Sign in required</h2>
-          <p className="mt-1 text-sm text-[#57534e]">
-            Please sign in with your SamadhanSetu account to continue.
+        <div className="w-full max-w-md rounded-[16px] bg-[#f4f6f9] p-6 text-center shadow-xl">
+          <h2 className="text-lg font-bold text-[#14161a]">Sign in required</h2>
+          <p className="mt-1 text-sm text-[#5f6773]">
+            Please sign in with your JanSparsh account to continue.
           </p>
           <Link
             href="/login"
-            className="mt-4 inline-block rounded-[10px] bg-[#cf6d39] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#b95c2b]"
+            className="mt-4 inline-block rounded-[10px] bg-[#5a8bd6] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#4273be]"
           >
             Go to Login
           </Link>
@@ -945,10 +945,10 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
     const confidencePct = ext ? Math.round((ext.confidence || 0) * 100) : 0;
 
     return (
-      <div className="flex h-full flex-col bg-[#f3efe8]">
+      <div className="flex h-full flex-col bg-[#f4f6f9]">
         {/* Header */}
-        <div className="flex h-12 shrink-0 items-center justify-between border-b border-[#dfd9ce] px-5">
-          <h2 className="text-[15px] font-semibold tracking-tight text-[#161614]">Details</h2>
+        <div className="flex h-12 shrink-0 items-center justify-between border-b border-[#e9edf3] px-5">
+          <h2 className="text-[15px] font-semibold tracking-tight text-[#14161a]">Details</h2>
           <div className="flex items-center gap-1.5">
             {draft?.draft_id && (
               <button
@@ -960,7 +960,7 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                 }}
                 title="Expand full view"
                 aria-label="Expand details"
-                className="flex h-7 w-7 items-center justify-center rounded-[8px] border border-[#d6cfc2] bg-[#faf8f4] text-[#44403c] transition-colors hover:border-[#cf6d39]/50 hover:text-[#cf6d39]"
+                className="flex h-7 w-7 items-center justify-center rounded-[8px] border border-[#e2e8f0] bg-[#f7f9fc] text-[#374151] transition-colors hover:border-[#5a8bd6]/50 hover:text-[#5a8bd6]"
               >
                 <Maximize2 className="h-3.5 w-3.5" />
               </button>
@@ -970,7 +970,7 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
               type="button"
               onClick={() => (isMobileOverlay ? setMobileDetailsOpen(false) : setDetailsOpen(false))}
               title="Collapse details"
-              className="flex h-7 w-7 items-center justify-center rounded-[8px] border border-[#d6cfc2] bg-[#faf8f4] text-[#44403c] transition-colors hover:bg-[#e9e3d8] hover:text-[#161614]"
+              className="flex h-7 w-7 items-center justify-center rounded-[8px] border border-[#e2e8f0] bg-[#f7f9fc] text-[#374151] transition-colors hover:bg-[#e9e3d8] hover:text-[#14161a]"
             >
               {isMobileOverlay ? (
                 <X className="h-3.5 w-3.5" />
@@ -982,35 +982,35 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
         </div>
 
         {/* Body */}
-        <div className="no-scrollbar flex-1 overflow-y-auto divide-y divide-[#dfd9ce]">
+        <div className="no-scrollbar flex-1 overflow-y-auto divide-y divide-[#e9edf3]">
           {chatLoading && !draft ? (
             <DetailsPanelSkeleton />
           ) : !draft?.draft_id ? (
             <div className="space-y-4 px-5 py-5">
               <div>
-                <p className="font-mono text-[11px] text-[#78716c]">Complaint</p>
-                <p className="mt-1 flex items-center gap-2 text-sm font-medium text-[#161614]">
-                  <FolderOpen className="h-4 w-4 text-[#cf6d39]" />
+                <p className="font-mono text-[11px] text-[#6e7682]">Complaint</p>
+                <p className="mt-1 flex items-center gap-2 text-sm font-medium text-[#14161a]">
+                  <FolderOpen className="h-4 w-4 text-[#5a8bd6]" />
                   New grievance
                 </p>
               </div>
               <div>
-                <p className="font-mono text-[11px] text-[#78716c]">Description</p>
-                <p className="mt-1 font-mono text-xs leading-relaxed text-[#44403c]">
+                <p className="font-mono text-[11px] text-[#6e7682]">Description</p>
+                <p className="mt-1 font-mono text-xs leading-relaxed text-[#374151]">
                   Describe your issue in the chat using text, voice, or a photo. Category,
                   location, summary, and urgency appear here automatically.
                 </p>
               </div>
               <div>
-                <p className="font-mono text-[11px] text-[#78716c]">Status</p>
-                <p className="mt-1 inline-flex items-center gap-2 text-xs font-medium text-[#44403c]">
-                  <span className="h-2 w-2 rounded-full bg-[#a8a29e]" />
+                <p className="font-mono text-[11px] text-[#6e7682]">Status</p>
+                <p className="mt-1 inline-flex items-center gap-2 text-xs font-medium text-[#374151]">
+                  <span className="h-2 w-2 rounded-full bg-[#9aa2ae]" />
                   Waiting to start
                 </p>
               </div>
               <div>
-                <p className="font-mono text-[11px] text-[#78716c]">Language</p>
-                <p className="mt-1 text-xs font-medium text-[#161614]">
+                <p className="font-mono text-[11px] text-[#6e7682]">Language</p>
+                <p className="mt-1 text-xs font-medium text-[#14161a]">
                   Auto-detect (MR / HI / Hinglish / EN)
                 </p>
               </div>
@@ -1020,15 +1020,15 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
               {/* Section 1: Metadata */}
               <div className="space-y-3.5 px-5 py-4">
                 <div>
-                  <p className="font-mono text-[11px] text-[#78716c]">Category</p>
-                  <div className="mt-1 flex items-start gap-2 text-sm font-semibold text-[#161614]">
-                    <CategoryIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#cf6d39]" />
+                  <p className="font-mono text-[11px] text-[#6e7682]">Category</p>
+                  <div className="mt-1 flex items-start gap-2 text-sm font-semibold text-[#14161a]">
+                    <CategoryIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#5a8bd6]" />
                     <div className="min-w-0 leading-snug">
                       <span className="block">
                         {hasRealCategory ? categoryTitle : "Identifying issue..."}
                       </span>
                       {subcategoryTitle && (
-                        <span className="block text-xs font-normal text-[#57534e]">
+                        <span className="block text-xs font-normal text-[#5f6773]">
                           {subcategoryTitle}
                         </span>
                       )}
@@ -1038,12 +1038,12 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
 
                 <div>
                   <div className="flex items-center justify-between gap-2">
-                    <p className="font-mono text-[11px] text-[#78716c]">Description</p>
+                    <p className="font-mono text-[11px] text-[#6e7682]">Description</p>
                     <button
                       suppressHydrationWarning
                       type="button"
                       onClick={() => setIsEditingDraft((prev) => !prev)}
-                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#cf6d39] hover:underline"
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#5a8bd6] hover:underline"
                     >
                       <Pencil className="h-3 w-3" />
                       {isEditingDraft ? "Done" : "Edit"}
@@ -1051,7 +1051,7 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                   </div>
 
                   {!isEditingDraft ? (
-                    <p className="mt-1 whitespace-pre-line font-mono text-[12px] leading-relaxed text-[#292524]">
+                    <p className="mt-1 whitespace-pre-line font-mono text-[12px] leading-relaxed text-[#1f2937]">
                       {hasRealCategory
                         ? confirmedDesc
                         : "Tell me what civic problem you are facing and where it is located."}
@@ -1059,12 +1059,12 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                   ) : (
                     <div className="mt-2 space-y-2.5">
                       <div>
-                        <label className="mb-1 block text-[11px] text-[#57534e]">Category</label>
+                        <label className="mb-1 block text-[11px] text-[#5f6773]">Category</label>
                         <select
                           suppressHydrationWarning
                           value={confirmedCatId}
                           onChange={(e) => setConfirmedCatId(e.target.value)}
-                          className="w-full rounded-[8px] border border-[#d6cfc2] bg-[#faf8f4] px-2.5 py-1.5 text-xs text-[#161614] focus:border-[#cf6d39] focus:outline-none"
+                          className="w-full rounded-[8px] border border-[#e2e8f0] bg-[#f7f9fc] px-2.5 py-1.5 text-xs text-[#14161a] focus:border-[#5a8bd6] focus:outline-none"
                         >
                           {categoriesQ.data?.map((c) => (
                             <option key={c.category_id} value={c.category_id}>
@@ -1074,12 +1074,12 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                         </select>
                       </div>
                       <div>
-                        <label className="mb-1 block text-[11px] text-[#57534e]">Taluka</label>
+                        <label className="mb-1 block text-[11px] text-[#5f6773]">Taluka</label>
                         <select
                           suppressHydrationWarning
                           value={confirmedTaluka}
                           onChange={(e) => setConfirmedTaluka(e.target.value)}
-                          className="w-full rounded-[8px] border border-[#d6cfc2] bg-[#faf8f4] px-2.5 py-1.5 text-xs text-[#161614] focus:border-[#cf6d39] focus:outline-none"
+                          className="w-full rounded-[8px] border border-[#e2e8f0] bg-[#f7f9fc] px-2.5 py-1.5 text-xs text-[#14161a] focus:border-[#5a8bd6] focus:outline-none"
                         >
                           <option value="">Select Taluka...</option>
                           {NANDED_TALUKAS.map((tal) => (
@@ -1090,7 +1090,7 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                         </select>
                       </div>
                       <div>
-                        <label className="mb-1 block text-[11px] text-[#57534e]">
+                        <label className="mb-1 block text-[11px] text-[#5f6773]">
                           Locality / Landmark
                         </label>
                         <input
@@ -1098,22 +1098,22 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                           value={confirmedLocality}
                           onChange={(e) => setConfirmedLocality(e.target.value)}
                           placeholder="Area, ward, or landmark"
-                          className="w-full rounded-[8px] border border-[#d6cfc2] bg-[#faf8f4] px-2.5 py-1.5 text-xs text-[#161614] focus:border-[#cf6d39] focus:outline-none"
+                          className="w-full rounded-[8px] border border-[#e2e8f0] bg-[#f7f9fc] px-2.5 py-1.5 text-xs text-[#14161a] focus:border-[#5a8bd6] focus:outline-none"
                         />
                       </div>
                       <div className="grid grid-cols-2 gap-2">
                         <div>
-                          <label className="mb-1 block text-[11px] text-[#57534e]">Duration</label>
+                          <label className="mb-1 block text-[11px] text-[#5f6773]">Duration</label>
                           <input
                             suppressHydrationWarning
                             value={confirmedDuration}
                             onChange={(e) => setConfirmedDuration(e.target.value)}
                             placeholder="e.g. 5 days"
-                            className="w-full rounded-[8px] border border-[#d6cfc2] bg-[#faf8f4] px-2.5 py-1.5 text-xs text-[#161614] focus:border-[#cf6d39] focus:outline-none"
+                            className="w-full rounded-[8px] border border-[#e2e8f0] bg-[#f7f9fc] px-2.5 py-1.5 text-xs text-[#14161a] focus:border-[#5a8bd6] focus:outline-none"
                           />
                         </div>
                         <div>
-                          <label className="mb-1 block text-[11px] text-[#57534e]">
+                          <label className="mb-1 block text-[11px] text-[#5f6773]">
                             Affected scope
                           </label>
                           <input
@@ -1121,18 +1121,18 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                             value={confirmedAffectedScope}
                             onChange={(e) => setConfirmedAffectedScope(e.target.value)}
                             placeholder="e.g. 20 families"
-                            className="w-full rounded-[8px] border border-[#d6cfc2] bg-[#faf8f4] px-2.5 py-1.5 text-xs text-[#161614] focus:border-[#cf6d39] focus:outline-none"
+                            className="w-full rounded-[8px] border border-[#e2e8f0] bg-[#f7f9fc] px-2.5 py-1.5 text-xs text-[#14161a] focus:border-[#5a8bd6] focus:outline-none"
                           />
                         </div>
                       </div>
                       <div>
-                        <label className="mb-1 block text-[11px] text-[#57534e]">Summary</label>
+                        <label className="mb-1 block text-[11px] text-[#5f6773]">Summary</label>
                         <textarea
                           suppressHydrationWarning
                           rows={3}
                           value={confirmedDesc}
                           onChange={(e) => setConfirmedDesc(e.target.value)}
-                          className="w-full rounded-[8px] border border-[#d6cfc2] bg-[#faf8f4] p-2 text-xs text-[#161614] focus:border-[#cf6d39] focus:outline-none"
+                          className="w-full rounded-[8px] border border-[#e2e8f0] bg-[#f7f9fc] p-2 text-xs text-[#14161a] focus:border-[#5a8bd6] focus:outline-none"
                         />
                       </div>
                     </div>
@@ -1140,9 +1140,9 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                 </div>
 
                 <div>
-                  <p className="font-mono text-[11px] text-[#78716c]">Location</p>
-                  <p className="mt-1 flex items-center gap-1.5 font-mono text-xs font-medium text-[#161614]">
-                    <MapPin className="h-3.5 w-3.5 shrink-0 text-[#cf6d39]" />
+                  <p className="font-mono text-[11px] text-[#6e7682]">Location</p>
+                  <p className="mt-1 flex items-center gap-1.5 font-mono text-xs font-medium text-[#14161a]">
+                    <MapPin className="h-3.5 w-3.5 shrink-0 text-[#5a8bd6]" />
                     {confirmedLocality && confirmedTaluka
                       ? `${confirmedLocality}, ${confirmedTaluka}`
                       : confirmedLocality ||
@@ -1153,12 +1153,12 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                 </div>
 
                 <div>
-                  <p className="font-mono text-[11px] text-[#78716c]">Status</p>
+                  <p className="font-mono text-[11px] text-[#6e7682]">Status</p>
                   <div className="mt-1 flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#161614]">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#14161a]">
                       <span
                         className={`h-2 w-2 rounded-full ${
-                          draftReady ? "bg-[#22c55e]" : "bg-[#cf6d39]"
+                          draftReady ? "bg-[#22c55e]" : "bg-[#5a8bd6]"
                         }`}
                       />
                       {draftReady ? "Ready to submit" : "Collecting details"}
@@ -1168,23 +1168,23 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <p className="font-mono text-[11px] text-[#78716c]">Urgency</p>
+                    <p className="font-mono text-[11px] text-[#6e7682]">Urgency</p>
                     <div className="mt-1">
                       <PriorityBadge priority={ext?.urgency || "MEDIUM"} />
                     </div>
                   </div>
                   <div>
-                    <p className="font-mono text-[11px] text-[#78716c]">Created</p>
-                    <p className="mt-1.5 flex items-center gap-1 font-mono text-xs font-medium text-[#292524]">
-                      <Calendar className="h-3 w-3 text-[#78716c]" />
+                    <p className="font-mono text-[11px] text-[#6e7682]">Created</p>
+                    <p className="mt-1.5 flex items-center gap-1 font-mono text-xs font-medium text-[#1f2937]">
+                      <Calendar className="h-3 w-3 text-[#6e7682]" />
                       {createdDateLabel || "Today"}
                     </p>
                   </div>
                 </div>
 
                 <div>
-                  <p className="font-mono text-[11px] text-[#78716c]">Last Update</p>
-                  <p className="mt-1 font-mono text-xs font-medium text-[#292524]">
+                  <p className="font-mono text-[11px] text-[#6e7682]">Last Update</p>
+                  <p className="mt-1 font-mono text-xs font-medium text-[#1f2937]">
                     {lastUpdatedLabel}
                   </p>
                 </div>
@@ -1203,14 +1203,14 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
 
                   {ext?.missing_fields && ext.missing_fields.length > 0 && (
                     <div>
-                      <p className="font-mono text-[11px] text-[#78716c]">Needed next</p>
+                      <p className="font-mono text-[11px] text-[#6e7682]">Needed next</p>
                       <ul className="mt-2 space-y-1.5">
                         {ext.missing_fields.map((field) => (
                           <li
                             key={field}
-                            className="flex items-center gap-2 text-xs text-[#292524]"
+                            className="flex items-center gap-2 text-xs text-[#1f2937]"
                           >
-                            <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#cf6d39]" />
+                            <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#5a8bd6]" />
                             <span>{formatMissingField(field)}</span>
                           </li>
                         ))}
@@ -1224,27 +1224,27 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
               {ext?.additional_issue_records && ext.additional_issue_records.length > 0 && (
                 <div className="space-y-2 px-5 py-4">
                   <div className="flex items-center justify-between gap-2">
-                    <p className="font-mono text-[11px] font-semibold uppercase tracking-wide text-[#cf6d39]">
+                    <p className="font-mono text-[11px] font-semibold uppercase tracking-wide text-[#5a8bd6]">
                       Also Detected ({ext.additional_issue_records.length})
                     </p>
-                    <span className="rounded-[6px] bg-[#cf6d39]/10 px-2 py-0.5 text-[10px] font-semibold text-[#c2410c]">
+                    <span className="rounded-[6px] bg-[#5a8bd6]/10 px-2 py-0.5 text-[10px] font-semibold text-[#c2410c]">
                       Separate ticket
                     </span>
                   </div>
                   {ext.additional_issue_records.map((sec, idx) => (
                     <div
                       key={`${sec.category_id}-${idx}`}
-                      className="rounded-[10px] border border-[#e0d9cc] bg-[#faf8f4] px-3 py-2.5 text-xs"
+                      className="rounded-[10px] border border-[#edf1f7] bg-[#f7f9fc] px-3 py-2.5 text-xs"
                     >
-                      <p className="font-semibold text-[#161614]">
+                      <p className="font-semibold text-[#14161a]">
                         {idx + 2}. {sec.category_name}
                         {sec.subcategory ? ` → ${sec.subcategory}` : ""}
                       </p>
-                      <p className="mt-1 font-mono text-[11px] leading-relaxed text-[#44403c]">
+                      <p className="mt-1 font-mono text-[11px] leading-relaxed text-[#374151]">
                         {sec.description}
                       </p>
-                      <p className="mt-1.5 flex items-center gap-1 text-[11px] text-[#78716c]">
-                        <MapPin className="h-3 w-3 shrink-0 text-[#cf6d39]" />
+                      <p className="mt-1.5 flex items-center gap-1 text-[11px] text-[#6e7682]">
+                        <MapPin className="h-3 w-3 shrink-0 text-[#5a8bd6]" />
                         <span>
                           {confirmedLocality && confirmedTaluka
                             ? `${confirmedLocality}, ${confirmedTaluka}`
@@ -1258,7 +1258,7 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
 
               {/* Section 3: Evidence Attachments */}
               <div className="px-5 py-4">
-                <p className="font-mono text-[11px] text-[#78716c]">
+                <p className="font-mono text-[11px] text-[#6e7682]">
                   Evidence {attachments.length > 0 ? `(${attachments.length})` : ""}
                 </p>
                 {attachments.length > 0 ? (
@@ -1266,14 +1266,14 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                     <AttachmentGallery attachments={attachments} />
                   </div>
                 ) : (
-                  <p className="mt-1.5 text-xs text-[#78716c]">No evidence attached</p>
+                  <p className="mt-1.5 text-xs text-[#6e7682]">No evidence attached</p>
                 )}
                 <button
                   suppressHydrationWarning
                   type="button"
                   disabled={chatLoading}
                   onClick={() => photoInputRef.current?.click()}
-                  className="mt-2.5 inline-flex items-center gap-1.5 text-xs font-semibold text-[#cf6d39] hover:text-[#b95c2b] disabled:opacity-50"
+                  className="mt-2.5 inline-flex items-center gap-1.5 text-xs font-semibold text-[#5a8bd6] hover:text-[#4273be] disabled:opacity-50"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   Add photo
@@ -1285,7 +1285,7 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
 
         {/* Bottom Submit Actions */}
         {draft?.draft_id && draft?.submitted_grievance ? (
-          <div className="shrink-0 space-y-2 border-t border-[#dfd9ce] bg-[#faf8f4] px-5 py-3.5">
+          <div className="shrink-0 space-y-2 border-t border-[#e9edf3] bg-[#f7f9fc] px-5 py-3.5">
             <p className="font-mono text-[11px] font-semibold uppercase tracking-wide text-emerald-700">
               Submitted (
               {1 + (draft.submitted_grievance.additional_grievances?.length || 0)})
@@ -1300,26 +1300,26 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                   key={g.id}
                   type="button"
                   onClick={() => openComplaintDetail(g.id)}
-                  className="flex w-full items-center justify-between rounded-[10px] border border-[#d6cfc2] bg-white px-3 py-2 text-left text-xs transition hover:border-[#cf6d39]"
+                  className="flex w-full items-center justify-between rounded-[10px] border border-[#e2e8f0] bg-white px-3 py-2 text-left text-xs transition hover:border-[#5a8bd6]"
                 >
-                  <span className="font-mono font-semibold text-[#161614]">{g.tracking_code}</span>
-                  <ExternalLink className="h-3.5 w-3.5 text-[#cf6d39]" />
+                  <span className="font-mono font-semibold text-[#14161a]">{g.tracking_code}</span>
+                  <ExternalLink className="h-3.5 w-3.5 text-[#5a8bd6]" />
                 </button>
               ))}
             </div>
           </div>
         ) : (
           draft?.draft_id && (
-            <div className="shrink-0 space-y-2 border-t border-[#dfd9ce] bg-[#f3efe8] px-5 py-3.5">
+            <div className="shrink-0 space-y-2 border-t border-[#e9edf3] bg-[#f4f6f9] px-5 py-3.5">
               <button
                 suppressHydrationWarning
                 type="button"
                 disabled={chatLoading || !hasRealCategory}
                 onClick={handleConfirmSubmit}
-                className={`flex w-full items-center justify-center gap-2 rounded-[10px] py-2.5 text-xs font-semibold text-white transition-all disabled:cursor-not-allowed disabled:bg-[#d6cfc2] disabled:text-[#78716c] ${
+                className={`flex w-full items-center justify-center gap-2 rounded-[10px] py-2.5 text-xs font-semibold text-white transition-all disabled:cursor-not-allowed disabled:bg-[#e2e8f0] disabled:text-[#6e7682] ${
                   draftReady
                     ? "bg-[#15803d] hover:bg-[#166534]"
-                    : "bg-[#23211e] hover:bg-[#3a3631]"
+                    : "bg-[#121316] hover:bg-[#3a3631]"
                 }`}
               >
                 {chatLoading ? (
@@ -1339,7 +1339,7 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                     href={draft.langfuse_trace_url}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 font-mono text-[#78716c] hover:text-[#cf6d39]"
+                    className="inline-flex items-center gap-1 font-mono text-[#6e7682] hover:text-[#5a8bd6]"
                   >
                     AI trace <ExternalLink className="h-3 w-3" />
                   </a>
@@ -1351,7 +1351,7 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                   type="button"
                   disabled={chatLoading}
                   onClick={() => draft.draft_id && handleDiscardDraft(draft.draft_id)}
-                  className="font-medium text-[#78716c] hover:text-rose-600 disabled:opacity-50"
+                  className="font-medium text-[#6e7682] hover:text-rose-600 disabled:opacity-50"
                 >
                   Discard draft
                 </button>
@@ -1368,21 +1368,21 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
     <div
       className={
         docked
-          ? "shrink-0 rounded-[16px] bg-[#f3efe8] px-4 py-3"
+          ? "shrink-0 rounded-[16px] bg-[#f4f6f9] px-4 py-3"
           : "mx-auto w-full max-w-2xl px-4 pb-6 pt-2 sm:px-6"
       }
     >
       {(pendingPhoto || audioBlob || micError) && (
         <div className="mb-2 flex flex-wrap items-center gap-2">
           {audioBlob && (
-            <span className="inline-flex items-center gap-1.5 rounded-[8px] border border-[#d6cfc2] bg-[#faf8f4] px-2.5 py-1 text-xs font-medium text-[#292524]">
-              <Mic className="h-3 w-3 text-[#cf6d39]" />
+            <span className="inline-flex items-center gap-1.5 rounded-[8px] border border-[#e2e8f0] bg-[#f7f9fc] px-2.5 py-1 text-xs font-medium text-[#1f2937]">
+              <Mic className="h-3 w-3 text-[#5a8bd6]" />
               Voice clip ({Math.max(1, Math.round(audioBlob.size / 1024))} KB)
               <button
                 suppressHydrationWarning
                 type="button"
                 onClick={() => setAudioBlob(null)}
-                className="ml-0.5 hover:text-[#161614]"
+                className="ml-0.5 hover:text-[#14161a]"
                 aria-label="Remove audio"
               >
                 <X className="h-3 w-3" />
@@ -1390,14 +1390,14 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
             </span>
           )}
           {pendingPhoto && (
-            <span className="inline-flex items-center gap-1.5 rounded-[8px] border border-[#cf6d39]/30 bg-[#cf6d39]/10 px-2.5 py-1 text-xs font-medium text-[#c2410c]">
+            <span className="inline-flex items-center gap-1.5 rounded-[8px] border border-[#5a8bd6]/30 bg-[#5a8bd6]/10 px-2.5 py-1 text-xs font-medium text-[#c2410c]">
               <ImagePlus className="h-3 w-3" />
               <span className="max-w-[180px] truncate">{pendingPhoto.name}</span>
               <button
                 suppressHydrationWarning
                 type="button"
                 onClick={() => setPendingPhoto(null)}
-                className="ml-0.5 hover:text-[#161614]"
+                className="ml-0.5 hover:text-[#14161a]"
                 aria-label="Remove photo"
               >
                 <X className="h-3 w-3" />
@@ -1411,8 +1411,8 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
       {/* Mode chips row (compact SPACE-style chips above input when docked) */}
       {docked && (
         <div className="mb-2 flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-[8px] border border-[#e0d9cc] bg-[#faf8f4] px-2.5 py-1 text-[11px] font-medium text-[#292524]">
-            <Sparkles className="h-3 w-3 text-[#cf6d39]" />
+          <span className="inline-flex items-center gap-1.5 rounded-[8px] border border-[#edf1f7] bg-[#f7f9fc] px-2.5 py-1 text-[11px] font-medium text-[#1f2937]">
+            <Sparkles className="h-3 w-3 text-[#5a8bd6]" />
             Civic Intake
           </span>
           {draftReady && attachments.length === 0 && !pendingPhoto && (
@@ -1420,7 +1420,7 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
               suppressHydrationWarning
               type="button"
               onClick={() => photoInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 rounded-[8px] border border-[#cf6d39]/40 bg-[#cf6d39]/10 px-2.5 py-1 text-[11px] font-semibold text-[#c2410c] transition hover:bg-[#cf6d39]/20"
+              className="inline-flex items-center gap-1.5 rounded-[8px] border border-[#5a8bd6]/40 bg-[#5a8bd6]/10 px-2.5 py-1 text-[11px] font-semibold text-[#c2410c] transition hover:bg-[#5a8bd6]/20"
             >
               <ImagePlus className="h-3 w-3" />
               Upload photo evidence (optional)
@@ -1434,7 +1434,7 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
         className={
           docked
             ? "flex items-end gap-2"
-            : "flex items-end gap-2 rounded-[14px] border border-[#ddd6ca] bg-[#faf8f4] px-3 py-2 transition-colors focus-within:border-[#cf6d39]/70"
+            : "flex items-end gap-2 rounded-[14px] border border-[#e2e8f0] bg-[#f7f9fc] px-3 py-2 transition-colors focus-within:border-[#5a8bd6]/70"
         }
       >
         <input
@@ -1453,7 +1453,7 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
             disabled={chatLoading}
             onClick={() => photoInputRef.current?.click()}
             title="Attach photo evidence"
-            className="flex h-8 w-8 items-center justify-center rounded-[8px] text-[#57534e] transition-colors hover:bg-[#e8e2d7] hover:text-[#161614] disabled:opacity-40"
+            className="flex h-8 w-8 items-center justify-center rounded-[8px] text-[#5f6773] transition-colors hover:bg-[#e8e2d7] hover:text-[#14161a] disabled:opacity-40"
           >
             <Paperclip className="h-4 w-4" />
           </button>
@@ -1466,7 +1466,7 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
             className={`flex h-8 w-8 items-center justify-center rounded-[8px] transition-colors disabled:opacity-40 ${
               recording
                 ? "bg-rose-600 text-white animate-pulse"
-                : "text-[#57534e] hover:bg-[#e8e2d7] hover:text-[#161614]"
+                : "text-[#5f6773] hover:bg-[#e8e2d7] hover:text-[#14161a]"
             }`}
           >
             {recording ? <Square className="h-3.5 w-3.5" /> : <Mic className="h-4 w-4" />}
@@ -1484,7 +1484,7 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
               ? "Add location, duration, or reply..."
               : "Describe your complaint in Marathi, Hindi, or English..."
           }
-          className="max-h-24 min-h-[40px] flex-1 resize-none bg-transparent px-1 py-1.5 font-mono text-[13px] leading-5 text-[#161614] placeholder:text-[#8c857a] focus:outline-none"
+          className="max-h-24 min-h-[40px] flex-1 resize-none bg-transparent px-1 py-1.5 font-mono text-[13px] leading-5 text-[#14161a] placeholder:text-[#8c857a] focus:outline-none"
         />
 
         <button
@@ -1492,7 +1492,7 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
           type="submit"
           disabled={chatLoading || (!complaintText.trim() && !audioBlob && !pendingPhoto)}
           aria-label="Send message"
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[#cf6d39] text-white transition-all hover:bg-[#b95c2b] disabled:bg-[#dfd8cc] disabled:text-[#8c857a]"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[#5a8bd6] text-white transition-all hover:bg-[#4273be] disabled:bg-[#dfd8cc] disabled:text-[#8c857a]"
         >
           {docked ? <Send className="h-4 w-4" /> : <ArrowUp className="h-4 w-4" />}
         </button>
@@ -1506,7 +1506,7 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
 
     return (
       <div
-        className={`flex h-full flex-col bg-[#282622] text-[#e8e3da] ${
+        className={`flex h-full flex-col bg-[#282622] text-[#e6e9ef] ${
           isMobile ? "" : "overflow-hidden rounded-[18px] border border-white/[0.10] shadow-lg"
         }`}
       >
@@ -1518,16 +1518,16 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
         >
           {!collapsed && (
             <div className="flex items-center gap-2.5 min-w-0">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#e07b42] to-[#b85020] text-white shadow-[0_6px_16px_-6px_rgba(207,109,57,0.75)] ring-1 ring-white/15">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#8fb3e8] to-[#4273be] text-white shadow-[0_6px_16px_-6px_rgba(207,109,57,0.75)] ring-1 ring-white/15">
                 <svg viewBox="0 0 32 32" fill="none" className="h-4.5 w-4.5" aria-hidden="true">
                   <circle cx="16" cy="9.5" r="3" fill="#fff7ed" />
                   <path d="M5 23C6.8 16.5 11 13.5 16 13.5C21 13.5 25.2 16.5 27 23" stroke="#fff7ed" strokeWidth="2.4" strokeLinecap="round" />
-                  <path d="M4 23H28" stroke="#fed7aa" strokeWidth="2" strokeLinecap="round" />
-                  <path d="M11 23V16.8M16 23V14.2M21 23V16.8" stroke="#fed7aa" strokeWidth="1.6" strokeLinecap="round" />
+                  <path d="M4 23H28" stroke="#dce8fa" strokeWidth="2" strokeLinecap="round" />
+                  <path d="M11 23V16.8M16 23V14.2M21 23V16.8" stroke="#dce8fa" strokeWidth="1.6" strokeLinecap="round" />
                 </svg>
               </span>
               <span className="truncate text-[14px] font-extrabold tracking-[0.09em] text-white uppercase">
-                LOKSETU
+                JanSparsh
               </span>
             </div>
           )}
@@ -1572,14 +1572,14 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                   collapsed ? "justify-center" : "justify-between"
                 } ${
                   item.active
-                    ? "bg-[#3a332d] text-[#f2aa82]"
-                    : "text-[#b6afa5] hover:bg-white/[0.06] hover:text-[#f3efe8]"
+                    ? "bg-[#3a332d] text-[#8fb3e8]"
+                    : "text-[#9ca3af] hover:bg-white/[0.06] hover:text-[#f4f6f9]"
                 }`}
               >
                 <span className="flex items-center gap-2.5 min-w-0">
                   <Icon
                     className={`h-4 w-4 shrink-0 ${
-                      item.active ? "text-[#cf6d39]" : "text-[#8a857d]"
+                      item.active ? "text-[#5a8bd6]" : "text-[#8a857d]"
                     }`}
                   />
                   {!collapsed && <span className="truncate">{item.label}</span>}
@@ -1588,7 +1588,7 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                   <span
                     className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold ${
                       item.id === "notifications"
-                        ? "bg-[#cf6d39] text-white"
+                        ? "bg-[#5a8bd6] text-white"
                         : "bg-white/[0.08] text-[#cfcac2]"
                     }`}
                   >
@@ -1609,23 +1609,23 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
         >
           {profileMenuOpen && (
             <div
-              className={`absolute bottom-full z-50 mb-2 w-[240px] rounded-2xl border border-white/10 bg-[#1a1916] p-3.5 text-[#e8e3da] shadow-2xl ${
+              className={`absolute bottom-full z-50 mb-2 w-[240px] rounded-2xl border border-white/10 bg-[#1b1d22] p-3.5 text-[#e6e9ef] shadow-2xl ${
                 collapsed ? "left-2" : "left-2.5 right-2.5 w-auto"
               }`}
             >
               <div className="flex items-center gap-2.5">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#cf6d39] text-xs font-bold text-white">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#5a8bd6] text-xs font-bold text-white">
                   {getInitials(user.full_name)}
                 </span>
                 <div className="min-w-0">
                   <p className="truncate text-xs font-bold text-white">{user.full_name}</p>
-                  <p className="truncate text-[10px] uppercase tracking-wider text-[#f2aa82]">
+                  <p className="truncate text-[10px] uppercase tracking-wider text-[#8fb3e8]">
                     {user.role}
                   </p>
                 </div>
               </div>
 
-              <div className="mt-3 rounded-lg bg-white/[0.06] px-2.5 py-2 text-[11px] text-[#c7c0b6]">
+              <div className="mt-3 rounded-lg bg-white/[0.06] px-2.5 py-2 text-[11px] text-[#c5cbd6]">
                 <p className="truncate">{user.email}</p>
               </div>
 
@@ -1656,7 +1656,7 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                         googleLinkMut.isPending
                       }
                       onClick={() => googleLinkMut.mutate()}
-                      className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] py-2 text-[11px] font-semibold text-[#e8e3da] transition hover:border-[#cf6d39]/60 hover:bg-white/[0.08] disabled:opacity-60"
+                      className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] py-2 text-[11px] font-semibold text-[#e6e9ef] transition hover:border-[#5a8bd6]/60 hover:bg-white/[0.08] disabled:opacity-60"
                     >
                       <Link2 className="h-3.5 w-3.5 shrink-0" />
                       <span>{googleLinkMut.isPending ? "Starting Google..." : "Link Google account"}</span>
@@ -1678,7 +1678,7 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                   logout();
                   router.push("/login");
                 }}
-                className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-xl bg-white/[0.08] py-2 text-xs font-semibold text-white transition hover:bg-[#cf6d39]"
+                className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-xl bg-white/[0.08] py-2 text-xs font-semibold text-white transition hover:bg-[#5a8bd6]"
               >
                 <LogOut className="h-3.5 w-3.5" />
                 Sign out
@@ -1695,19 +1695,19 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
               collapsed ? "h-10 w-10 justify-center" : "w-full gap-2.5 px-2 py-2 text-left"
             }`}
           >
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#3a3530] text-[11px] font-bold text-[#f3efe8]">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#24272f] text-[11px] font-bold text-[#f4f6f9]">
               {getInitials(user.full_name)}
             </span>
             {!collapsed && (
               <>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-xs font-semibold text-[#e8e3da]">
+                  <span className="block truncate text-xs font-semibold text-[#e6e9ef]">
                     {firstName}
                   </span>
-                  <span className="block truncate text-[10px] text-[#8e887f]">Citizen</span>
+                  <span className="block truncate text-[10px] text-[#8b93a1]">Citizen</span>
                 </span>
                 <ArrowUp
-                  className={`h-3.5 w-3.5 shrink-0 text-[#8e887f] transition-transform ${
+                  className={`h-3.5 w-3.5 shrink-0 text-[#8b93a1] transition-transform ${
                     profileMenuOpen ? "rotate-180" : ""
                   }`}
                 />
@@ -1720,7 +1720,7 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
   };
 
   return (
-    <div className="flex h-dvh w-full gap-2.5 overflow-hidden bg-[#1a1916] p-2.5 sm:p-3 lg:gap-3">
+    <div className="flex h-dvh w-full gap-2.5 overflow-hidden bg-[#1b1d22] p-2.5 sm:p-3 lg:gap-3">
       {/* Desktop Dark Sidebar */}
       <aside
         className={`hidden shrink-0 transition-all duration-200 lg:block ${
@@ -1750,7 +1750,7 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
           className={`flex min-w-0 flex-1 flex-col ${
             view === "chat"
               ? "gap-2.5"
-              : "overflow-hidden rounded-[16px] bg-[#f3efe8]"
+              : "overflow-hidden rounded-[16px] bg-[#f4f6f9]"
           }`}
         >
           {/* Mobile menu trigger on non-chat views */}
@@ -1759,7 +1759,7 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
               suppressHydrationWarning
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="fixed left-4 top-4 z-20 flex h-9 w-9 items-center justify-center rounded-[10px] border border-[#d6cfc2] bg-[#faf8f4] text-[#161614] shadow-sm lg:hidden"
+              className="fixed left-4 top-4 z-20 flex h-9 w-9 items-center justify-center rounded-[10px] border border-[#e2e8f0] bg-[#f7f9fc] text-[#14161a] shadow-sm lg:hidden"
               aria-label="Open menu"
             >
               <Menu className="h-4 w-4" />
@@ -1769,20 +1769,20 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
           {/* ========== CHAT VIEW (Exact SPACE Layout & Colors!) ========== */}
           {view === "chat" && (
             <>
-              <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[16px] bg-[#f3efe8]">
-                <header className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-[#dfd9ce] px-4 sm:px-5">
+              <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[16px] bg-[#f4f6f9]">
+                <header className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-[#e9edf3] px-4 sm:px-5">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <button
                       suppressHydrationWarning
                       type="button"
                       onClick={() => setMobileMenuOpen(true)}
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] border border-[#d6cfc2] bg-[#faf8f4] text-[#44403c] lg:hidden"
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] border border-[#e2e8f0] bg-[#f7f9fc] text-[#374151] lg:hidden"
                       aria-label="Open menu"
                     >
                       <Menu className="h-4 w-4" />
                     </button>
-                    <CategoryIcon className="h-4 w-4 shrink-0 text-[#cf6d39]" />
-                    <h1 className="truncate text-[15px] font-semibold tracking-tight text-[#161614]">
+                    <CategoryIcon className="h-4 w-4 shrink-0 text-[#5a8bd6]" />
+                    <h1 className="truncate text-[15px] font-semibold tracking-tight text-[#14161a]">
                       {categoryTitle}
                     </h1>
                     {draftReady && (
@@ -1798,7 +1798,7 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                       suppressHydrationWarning
                       type="button"
                       onClick={() => resetChat()}
-                      className="inline-flex items-center gap-1.5 rounded-[10px] border border-[#d6cfc2] bg-[#faf8f4] px-3 py-1.5 text-xs font-medium text-[#292524] transition-colors hover:bg-[#e9e3d8]"
+                      className="inline-flex items-center gap-1.5 rounded-[10px] border border-[#e2e8f0] bg-[#f7f9fc] px-3 py-1.5 text-xs font-medium text-[#1f2937] transition-colors hover:bg-[#e9e3d8]"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
                       <span className="hidden sm:inline">New chat</span>
@@ -1809,7 +1809,7 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                         suppressHydrationWarning
                         type="button"
                         onClick={() => setDetailsOpen(true)}
-                        className="hidden items-center gap-1.5 rounded-[10px] border border-[#d6cfc2] bg-[#faf8f4] px-3 py-1.5 text-xs font-medium text-[#292524] transition-colors hover:bg-[#e9e3d8] lg:inline-flex"
+                        className="hidden items-center gap-1.5 rounded-[10px] border border-[#e2e8f0] bg-[#f7f9fc] px-3 py-1.5 text-xs font-medium text-[#1f2937] transition-colors hover:bg-[#e9e3d8] lg:inline-flex"
                       >
                         <PanelRightOpen className="h-3.5 w-3.5" />
                         Details
@@ -1823,7 +1823,7 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                       className={`inline-flex items-center gap-1.5 rounded-[10px] border px-2.5 py-1.5 text-xs font-medium lg:hidden ${
                         draftReady
                           ? "border-[#22c55e]/40 bg-[#22c55e]/15 text-[#15803d]"
-                          : "border-[#d6cfc2] bg-[#faf8f4] text-[#292524]"
+                          : "border-[#e2e8f0] bg-[#f7f9fc] text-[#1f2937]"
                       }`}
                     >
                       <PanelRightOpen className="h-3.5 w-3.5" />
@@ -1842,15 +1842,15 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
 
                     {!draft && !chatLoading && messages.length === 1 && messages[0].id === "welcome" ? (
                       <div className="flex min-h-[54vh] flex-col items-center justify-center px-4 text-center">
-                        <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border border-[#e8d2c4] bg-[#cf6d39]/12 text-[#cf6d39]">
+                        <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border border-[#e8d2c4] bg-[#5a8bd6]/12 text-[#5a8bd6]">
                           <Sparkles className="h-6 w-6" />
                         </div>
-                        <h2 className="text-xl font-bold tracking-tight text-[#161614] sm:text-2xl">
+                        <h2 className="text-xl font-bold tracking-tight text-[#14161a] sm:text-2xl">
                           Report a Civic Issue
                         </h2>
-                        <p className="mt-2 max-w-md text-sm leading-relaxed text-[#57534e]">
+                        <p className="mt-2 max-w-md text-sm leading-relaxed text-[#5f6773]">
                           Describe your problem naturally in{" "}
-                          <span className="font-semibold text-[#161614]">
+                          <span className="font-semibold text-[#14161a]">
                             Marathi, Hindi, Hinglish, or English
                           </span>{" "}
                           using text, voice, or a photo. Details are structured automatically on the right.
@@ -1864,9 +1864,9 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                                 key={item.id}
                                 type="button"
                                 onClick={() => void sendPromptMessage(item.prompt)}
-                                className="inline-flex items-center gap-1.5 rounded-full border border-[#d6cfc2] bg-[#faf8f4] px-3.5 py-2 text-xs font-medium text-[#292524] transition hover:border-[#cf6d39]/60 hover:bg-[#f4e7de]"
+                                className="inline-flex items-center gap-1.5 rounded-full border border-[#e2e8f0] bg-[#f7f9fc] px-3.5 py-2 text-xs font-medium text-[#1f2937] transition hover:border-[#5a8bd6]/60 hover:bg-[#f4e7de]"
                               >
-                                <Icon className="h-3.5 w-3.5 text-[#cf6d39]" />
+                                <Icon className="h-3.5 w-3.5 text-[#5a8bd6]" />
                                 {item.label}
                               </button>
                             );
@@ -1887,13 +1887,13 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                               ? "rounded-br-[4px] border border-[#e8d2c4] bg-[#f4e7de] font-medium text-[#3b2113]"
                               : m.isGuardrail
                                 ? "rounded-bl-[4px] border border-amber-300 bg-amber-50 font-mono text-xs text-amber-950"
-                                : "rounded-bl-[4px] border border-[#e3ddd2] bg-[#faf8f4] font-mono text-[13px] text-[#1c1917]"
+                                : "rounded-bl-[4px] border border-[#e3ddd2] bg-[#f7f9fc] font-mono text-[13px] text-[#14161a]"
                           }`}
                         >
                           <div className="whitespace-pre-line">{m.text}</div>
                           {m.trackingPreview && (
-                            <div className="rounded-[10px] border border-[#ddd6ca] bg-[#f3efe8] p-3 text-xs text-[#292524]">
-                              <div className="font-mono font-bold text-[#161614]">
+                            <div className="rounded-[10px] border border-[#e2e8f0] bg-[#f4f6f9] p-3 text-xs text-[#1f2937]">
+                              <div className="font-mono font-bold text-[#14161a]">
                                 {m.trackingPreview.tracking_code}
                               </div>
                               <div className="mt-0.5">
@@ -1906,7 +1906,7 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                         </div>
 
                         {m.sender === "citizen" && (
-                          <span className="mt-0.5 hidden h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#e6dfd4] text-[#57534e] sm:flex">
+                          <span className="mt-0.5 hidden h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#e6dfd4] text-[#5f6773] sm:flex">
                             <User className="h-3.5 w-3.5" />
                           </span>
                         )}
@@ -1916,9 +1916,9 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                     {chatLoading && <ChatMessageSkeleton />}
 
                     {!chatLoading && draftReady && draft?.draft_id && (
-                      <div className="rounded-[14px] border border-[#e0d9cc] bg-[#faf8f4] p-4 shadow-sm">
-                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e8e1d5] pb-2.5">
-                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#161614]">
+                      <div className="rounded-[14px] border border-[#edf1f7] bg-[#f7f9fc] p-4 shadow-sm">
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#edf1f7] pb-2.5">
+                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#14161a]">
                             <CheckCircle2 className="h-4 w-4 text-[#22c55e]" />
                             Complaint Draft Ready for Review
                           </span>
@@ -1930,36 +1930,36 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                         </div>
                         <dl className="mt-3 grid grid-cols-1 gap-x-4 gap-y-2 text-xs sm:grid-cols-2">
                           <div>
-                            <dt className="font-mono text-[10px] uppercase text-[#78716c]">Category</dt>
-                            <dd className="font-medium text-[#161614]">{categoryTitle}</dd>
+                            <dt className="font-mono text-[10px] uppercase text-[#6e7682]">Category</dt>
+                            <dd className="font-medium text-[#14161a]">{categoryTitle}</dd>
                           </div>
                           <div>
-                            <dt className="font-mono text-[10px] uppercase text-[#78716c]">Issue</dt>
-                            <dd className="font-medium text-[#161614]">{subcategoryTitle || "General"}</dd>
+                            <dt className="font-mono text-[10px] uppercase text-[#6e7682]">Issue</dt>
+                            <dd className="font-medium text-[#14161a]">{subcategoryTitle || "General"}</dd>
                           </div>
                           <div>
-                            <dt className="font-mono text-[10px] uppercase text-[#78716c]">Location</dt>
-                            <dd className="font-medium text-[#161614]">
+                            <dt className="font-mono text-[10px] uppercase text-[#6e7682]">Location</dt>
+                            <dd className="font-medium text-[#14161a]">
                               {confirmedLocality && confirmedTaluka
                                 ? `${confirmedLocality}, ${confirmedTaluka}`
                                 : confirmedLocality || confirmedTaluka || "Not specified"}
                             </dd>
                           </div>
                           <div>
-                            <dt className="font-mono text-[10px] uppercase text-[#78716c]">Duration</dt>
-                            <dd className="font-medium text-[#161614]">
+                            <dt className="font-mono text-[10px] uppercase text-[#6e7682]">Duration</dt>
+                            <dd className="font-medium text-[#14161a]">
                               {confirmedDuration || "Not specified"}
                             </dd>
                           </div>
                           <div>
-                            <dt className="font-mono text-[10px] uppercase text-[#78716c]">Affected Scope</dt>
-                            <dd className="font-medium text-[#161614]">
+                            <dt className="font-mono text-[10px] uppercase text-[#6e7682]">Affected Scope</dt>
+                            <dd className="font-medium text-[#14161a]">
                               {confirmedAffectedScope || "Not specified"}
                             </dd>
                           </div>
                           <div>
-                            <dt className="font-mono text-[10px] uppercase text-[#78716c]">Evidence</dt>
-                            <dd className="font-medium text-[#161614]">
+                            <dt className="font-mono text-[10px] uppercase text-[#6e7682]">Evidence</dt>
+                            <dd className="font-medium text-[#14161a]">
                               {attachments.length > 0
                                 ? `${attachments.length} photo(s) attached`
                                 : "No evidence attached"}
@@ -1971,38 +1971,38 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                             {draft.extraction.additional_issue_records.map((sec, idx) => (
                               <div
                                 key={`${sec.category_id}-${idx}`}
-                                className="rounded-[12px] border border-[#e0d9cc] bg-white p-3.5"
+                                className="rounded-[12px] border border-[#edf1f7] bg-white p-3.5"
                               >
                                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#efe9df] pb-2">
-                                  <span className="text-xs font-semibold text-[#161614]">
+                                  <span className="text-xs font-semibold text-[#14161a]">
                                     Complaint #{idx + 2} · {sec.category_name}
                                   </span>
-                                  <span className="rounded-full bg-[#cf6d39]/12 px-2 py-0.5 text-[10px] font-semibold text-[#c2410c]">
+                                  <span className="rounded-full bg-[#5a8bd6]/12 px-2 py-0.5 text-[10px] font-semibold text-[#c2410c]">
                                     Separate ticket
                                   </span>
                                 </div>
                                 <dl className="mt-2.5 grid grid-cols-1 gap-x-4 gap-y-2 text-xs sm:grid-cols-2">
                                   <div>
-                                    <dt className="font-mono text-[10px] uppercase text-[#78716c]">Issue</dt>
-                                    <dd className="font-medium text-[#161614]">{sec.subcategory}</dd>
+                                    <dt className="font-mono text-[10px] uppercase text-[#6e7682]">Issue</dt>
+                                    <dd className="font-medium text-[#14161a]">{sec.subcategory}</dd>
                                   </div>
                                   <div>
-                                    <dt className="font-mono text-[10px] uppercase text-[#78716c]">Duration</dt>
-                                    <dd className="font-medium text-[#161614]">
+                                    <dt className="font-mono text-[10px] uppercase text-[#6e7682]">Duration</dt>
+                                    <dd className="font-medium text-[#14161a]">
                                       {sec.duration_text || confirmedDuration || "Not specified"}
                                     </dd>
                                   </div>
                                   <div>
-                                    <dt className="font-mono text-[10px] uppercase text-[#78716c]">Location</dt>
-                                    <dd className="font-medium text-[#161614]">
+                                    <dt className="font-mono text-[10px] uppercase text-[#6e7682]">Location</dt>
+                                    <dd className="font-medium text-[#14161a]">
                                       {confirmedLocality && confirmedTaluka
                                         ? `${confirmedLocality}, ${confirmedTaluka}`
                                         : confirmedTaluka || sec.location || "Not specified"}
                                     </dd>
                                   </div>
                                   <div>
-                                    <dt className="font-mono text-[10px] uppercase text-[#78716c]">Description</dt>
-                                    <dd className="font-medium text-[#292524]">{sec.description}</dd>
+                                    <dt className="font-mono text-[10px] uppercase text-[#6e7682]">Description</dt>
+                                    <dd className="font-medium text-[#1f2937]">{sec.description}</dd>
                                   </div>
                                 </dl>
                               </div>
@@ -2014,9 +2014,9 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                             suppressHydrationWarning
                             type="button"
                             onClick={() => photoInputRef.current?.click()}
-                            className="inline-flex items-center gap-1.5 rounded-full border border-[#d6cfc2] bg-white px-3 py-1.5 text-xs font-medium text-[#292524] hover:border-[#cf6d39]"
+                            className="inline-flex items-center gap-1.5 rounded-full border border-[#e2e8f0] bg-white px-3 py-1.5 text-xs font-medium text-[#1f2937] hover:border-[#5a8bd6]"
                           >
-                            <ImagePlus className="h-3.5 w-3.5 text-[#cf6d39]" />
+                            <ImagePlus className="h-3.5 w-3.5 text-[#5a8bd6]" />
                             {attachments.length > 0 ? "Add another photo" : "Upload photo"}
                           </button>
                           <button
@@ -2026,9 +2026,9 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                               setDetailsOpen(true);
                               setIsEditingDraft(true);
                             }}
-                            className="inline-flex items-center gap-1.5 rounded-full border border-[#d6cfc2] bg-white px-3 py-1.5 text-xs font-medium text-[#292524] hover:border-[#cf6d39]"
+                            className="inline-flex items-center gap-1.5 rounded-full border border-[#e2e8f0] bg-white px-3 py-1.5 text-xs font-medium text-[#1f2937] hover:border-[#5a8bd6]"
                           >
-                            <Pencil className="h-3.5 w-3.5 text-[#cf6d39]" />
+                            <Pencil className="h-3.5 w-3.5 text-[#5a8bd6]" />
                             Edit details
                           </button>
                         </div>
@@ -2052,10 +2052,10 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
               >
                 <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col justify-start gap-5 px-4 py-6 sm:gap-6 sm:px-6 sm:py-8">
                   <div className="pt-1">
-                    <h1 className="inline-block rounded-[12px] bg-[#cf6d39]/12 px-4 py-1.5 text-2xl font-bold tracking-tight text-[#161614] sm:text-3xl">
+                    <h1 className="inline-block rounded-[12px] bg-[#5a8bd6]/12 px-4 py-1.5 text-2xl font-bold tracking-tight text-[#14161a] sm:text-3xl">
                       Welcome, {firstName}!
                     </h1>
-                    <p className="mt-2 text-2xl font-semibold tracking-tight text-[#78716c] sm:text-[28px]">
+                    <p className="mt-2 text-2xl font-semibold tracking-tight text-[#6e7682] sm:text-[28px]">
                       How can I help you today?
                     </p>
                   </div>
@@ -2086,9 +2086,9 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                           key={item.id}
                           type="button"
                           onClick={() => void sendPromptMessage(item.prompt)}
-                          className="inline-flex items-center gap-1.5 rounded-[10px] border border-[#ddd6ca] bg-[#faf8f4] px-3.5 py-2 text-xs font-medium text-[#292524] transition-all hover:border-[#cf6d39]/60 hover:text-[#cf6d39]"
+                          className="inline-flex items-center gap-1.5 rounded-[10px] border border-[#e2e8f0] bg-[#f7f9fc] px-3.5 py-2 text-xs font-medium text-[#1f2937] transition-all hover:border-[#5a8bd6]/60 hover:text-[#5a8bd6]"
                         >
-                          <Icon className="h-3.5 w-3.5 text-[#cf6d39]" />
+                          <Icon className="h-3.5 w-3.5 text-[#5a8bd6]" />
                           {item.label}
                         </button>
                       );
@@ -2106,10 +2106,10 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
               <div className="mx-auto max-w-3xl space-y-5 px-5 py-7 sm:px-7">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <h1 className="text-2xl font-bold tracking-tight text-[#161614]">
+                    <h1 className="text-2xl font-bold tracking-tight text-[#14161a]">
                       My Complaints
                     </h1>
-                    <p className="mt-0.5 font-mono text-xs text-[#78716c]">
+                    <p className="mt-0.5 font-mono text-xs text-[#6e7682]">
                       Sorted by submission date · click any record to open
                     </p>
                   </div>
@@ -2120,7 +2120,7 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                       resetChat();
                       setView("chat");
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-[10px] bg-[#23211e] px-4 py-2 text-xs font-semibold text-white hover:bg-[#3a3631]"
+                    className="inline-flex items-center gap-1.5 rounded-[10px] bg-[#121316] px-4 py-2 text-xs font-semibold text-white hover:bg-[#3a3631]"
                   >
                     <MessageSquarePlus className="h-3.5 w-3.5" /> New Complaint
                   </button>
@@ -2134,7 +2134,7 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       placeholder="Search ticket code, issue, taluka..."
-                      className="w-full rounded-[10px] border border-[#ddd6ca] bg-[#faf8f4] py-2 pl-9 pr-3 text-xs text-[#161614] placeholder:text-[#8c857a] focus:border-[#cf6d39] focus:outline-none"
+                      className="w-full rounded-[10px] border border-[#e2e8f0] bg-[#f7f9fc] py-2 pl-9 pr-3 text-xs text-[#14161a] placeholder:text-[#8c857a] focus:border-[#5a8bd6] focus:outline-none"
                     />
                   </div>
                   {["ALL", "Pending Human Review", "In Progress", "Resolved"].map((st) => (
@@ -2145,8 +2145,8 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                       onClick={() => setStatusFilter(st)}
                       className={`rounded-[10px] border px-3 py-1.5 text-[11px] font-medium transition-colors ${
                         statusFilter === st
-                          ? "border-[#161614] bg-[#161614] text-white"
-                          : "border-[#ddd6ca] bg-[#faf8f4] text-[#44403c] hover:border-[#cf6d39]/50"
+                          ? "border-[#14161a] bg-[#14161a] text-white"
+                          : "border-[#e2e8f0] bg-[#f7f9fc] text-[#374151] hover:border-[#5a8bd6]/50"
                       }`}
                     >
                       {st === "ALL" ? "All" : st === "Pending Human Review" ? "In Review" : st}
@@ -2156,7 +2156,7 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                     suppressHydrationWarning
                     type="button"
                     onClick={() => setSortOrder((p) => (p === "newest" ? "oldest" : "newest"))}
-                    className="inline-flex items-center gap-1 rounded-[10px] border border-[#ddd6ca] bg-[#faf8f4] px-3 py-1.5 text-[11px] font-medium text-[#292524] transition-colors hover:border-[#cf6d39] hover:text-[#cf6d39]"
+                    className="inline-flex items-center gap-1 rounded-[10px] border border-[#e2e8f0] bg-[#f7f9fc] px-3 py-1.5 text-[11px] font-medium text-[#1f2937] transition-colors hover:border-[#5a8bd6] hover:text-[#5a8bd6]"
                   >
                     <ArrowUpDown className="h-3 w-3" />
                     {sortOrder === "newest" ? "Newest" : "Oldest"}
@@ -2168,7 +2168,7 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                     {[1, 2, 3].map((i) => (
                       <div
                         key={i}
-                        className="h-24 animate-pulse rounded-[14px] border border-[#e0d9cc] bg-[#faf8f4]"
+                        className="h-24 animate-pulse rounded-[14px] border border-[#edf1f7] bg-[#f7f9fc]"
                       />
                     ))}
                   </div>
@@ -2179,9 +2179,9 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                   </div>
                 )}
                 {!grievancesQ.isLoading && filteredGrievances.length === 0 && (
-                  <div className="rounded-[14px] border border-dashed border-[#d6cfc2] p-10 text-center">
-                    <p className="text-sm font-medium text-[#44403c]">No complaints found</p>
-                    <p className="mt-1 text-xs text-[#78716c]">
+                  <div className="rounded-[14px] border border-dashed border-[#e2e8f0] p-10 text-center">
+                    <p className="text-sm font-medium text-[#374151]">No complaints found</p>
+                    <p className="mt-1 text-xs text-[#6e7682]">
                       Start a new complaint chat or adjust your filter.
                     </p>
                   </div>
@@ -2191,11 +2191,11 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                   {groupedGrievances.map((group) => (
                     <section key={group.label} className="space-y-2.5">
                       <div className="flex items-center gap-2 px-1">
-                        <h2 className="font-mono text-xs font-semibold text-[#57534e]">
+                        <h2 className="font-mono text-xs font-semibold text-[#5f6773]">
                           {group.label}
                         </h2>
-                        <span className="h-px flex-1 bg-[#dfd9ce]" />
-                        <span className="font-mono text-[11px] font-medium text-[#78716c]">
+                        <span className="h-px flex-1 bg-[#e9edf3]" />
+                        <span className="font-mono text-[11px] font-medium text-[#6e7682]">
                           {group.items.length}
                         </span>
                       </div>
@@ -2206,11 +2206,11 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                             key={g.id}
                             type="button"
                             onClick={() => openComplaintDetail(g.id)}
-                            className="block w-full rounded-[14px] border border-[#e0d9cc] bg-[#faf8f4] p-4 text-left transition-all hover:border-[#cf6d39]/70"
+                            className="block w-full rounded-[14px] border border-[#edf1f7] bg-[#f7f9fc] p-4 text-left transition-all hover:border-[#5a8bd6]/70"
                           >
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <div className="flex flex-wrap items-center gap-2">
-                                <span className="font-mono text-xs font-bold text-[#161614]">
+                                <span className="font-mono text-xs font-bold text-[#14161a]">
                                   {g.tracking_code}
                                 </span>
                                 <PriorityBadge priority={g.priority} />
@@ -2221,16 +2221,16 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                               </div>
                               <StatusBadge status={g.status} />
                             </div>
-                            <p className="mt-2 text-sm text-[#1c1917]">
+                            <p className="mt-2 text-sm text-[#14161a]">
                               {g.ai_summary || "Grievance record"}
                             </p>
-                            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-[#78716c]">
+                            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-[#6e7682]">
                               <div className="flex flex-wrap items-center gap-3">
                                 <span>Dept: {g.department_id}</span>
                                 <span>{g.broad_location_taluka}</span>
                               </div>
                               <div className="flex flex-wrap items-center gap-3">
-                                <span className="inline-flex items-center gap-1 text-[#57534e]">
+                                <span className="inline-flex items-center gap-1 text-[#5f6773]">
                                   <Calendar className="h-3 w-3" />
                                   {formatDateTime(g.created_at)}
                                 </span>
@@ -2262,7 +2262,7 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                       setJustSubmittedTickets([]);
                       setView("records");
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-[10px] border border-[#d6cfc2] bg-[#faf8f4] px-3.5 py-1.5 text-xs font-semibold text-[#292524] transition-colors hover:border-[#cf6d39] hover:text-[#cf6d39]"
+                    className="inline-flex items-center gap-1.5 rounded-[10px] border border-[#e2e8f0] bg-[#f7f9fc] px-3.5 py-1.5 text-xs font-semibold text-[#1f2937] transition-colors hover:border-[#5a8bd6] hover:text-[#5a8bd6]"
                   >
                     <ArrowLeft className="h-3.5 w-3.5" />
                     My Complaints
@@ -2276,7 +2276,7 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                       setJustSubmittedTickets([]);
                       setView("chat");
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-[10px] bg-[#23211e] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#3a3631]"
+                    className="inline-flex items-center gap-1.5 rounded-[10px] bg-[#121316] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#3a3631]"
                   >
                     <MessageSquarePlus className="h-3.5 w-3.5" />
                     New Complaint
@@ -2318,8 +2318,8 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
 
                 {detailQ.isLoading && (
                   <div className="space-y-4">
-                    <div className="h-44 animate-pulse rounded-[14px] border border-[#e0d9cc] bg-[#faf8f4]" />
-                    <div className="h-32 animate-pulse rounded-[14px] border border-[#e0d9cc] bg-[#faf8f4]" />
+                    <div className="h-44 animate-pulse rounded-[14px] border border-[#edf1f7] bg-[#f7f9fc]" />
+                    <div className="h-32 animate-pulse rounded-[14px] border border-[#edf1f7] bg-[#f7f9fc]" />
                   </div>
                 )}
 
@@ -2338,13 +2338,13 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                     );
                     return (
                       <div className="space-y-5">
-                        <div className="rounded-[16px] border border-[#e0d9cc] bg-[#faf8f4] p-5 sm:p-6">
-                          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#dfd9ce] pb-4">
+                        <div className="rounded-[16px] border border-[#edf1f7] bg-[#f7f9fc] p-5 sm:p-6">
+                          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#e9edf3] pb-4">
                             <div>
-                              <h1 className="font-mono text-xl font-bold tracking-tight text-[#161614]">
+                              <h1 className="font-mono text-xl font-bold tracking-tight text-[#14161a]">
                                 {d.grievance.tracking_code}
                               </h1>
-                              <p className="mt-1 flex flex-wrap items-center gap-3 font-mono text-xs text-[#78716c]">
+                              <p className="mt-1 flex flex-wrap items-center gap-3 font-mono text-xs text-[#6e7682]">
                                 <span className="inline-flex items-center gap-1">
                                   <Calendar className="h-3.5 w-3.5" />
                                   {formatDateTime(d.submission_date || d.grievance.created_at)}
@@ -2366,35 +2366,35 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                           </div>
 
                           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                            <div className="rounded-[10px] border border-[#e3ddd2] bg-[#f3efe8] p-3">
-                              <p className="font-mono text-[10px] uppercase text-[#78716c]">Dept</p>
-                              <p className="mt-0.5 font-mono text-xs font-semibold text-[#161614]">
+                            <div className="rounded-[10px] border border-[#e3ddd2] bg-[#f4f6f9] p-3">
+                              <p className="font-mono text-[10px] uppercase text-[#6e7682]">Dept</p>
+                              <p className="mt-0.5 font-mono text-xs font-semibold text-[#14161a]">
                                 {d.grievance.department_id}
                               </p>
                             </div>
-                            <div className="rounded-[10px] border border-[#e3ddd2] bg-[#f3efe8] p-3">
-                              <p className="font-mono text-[10px] uppercase text-[#78716c]">
+                            <div className="rounded-[10px] border border-[#e3ddd2] bg-[#f4f6f9] p-3">
+                              <p className="font-mono text-[10px] uppercase text-[#6e7682]">
                                 Category
                               </p>
-                              <p className="mt-0.5 font-mono text-xs font-semibold text-[#161614]">
+                              <p className="mt-0.5 font-mono text-xs font-semibold text-[#14161a]">
                                 {d.grievance.category_id}
                               </p>
                             </div>
-                            <div className="rounded-[10px] border border-[#e3ddd2] bg-[#f3efe8] p-3">
-                              <p className="font-mono text-[10px] uppercase text-[#78716c]">
+                            <div className="rounded-[10px] border border-[#e3ddd2] bg-[#f4f6f9] p-3">
+                              <p className="font-mono text-[10px] uppercase text-[#6e7682]">
                                 Location
                               </p>
-                              <p className="mt-0.5 text-xs font-semibold text-[#161614]">
+                              <p className="mt-0.5 text-xs font-semibold text-[#14161a]">
                                 {d.grievance.broad_location_locality
                                   ? `${d.grievance.broad_location_locality}, ${d.grievance.broad_location_taluka}`
                                   : d.grievance.broad_location_taluka}
                               </p>
                             </div>
-                            <div className="rounded-[10px] border border-[#e3ddd2] bg-[#f3efe8] p-3">
-                              <p className="font-mono text-[10px] uppercase text-[#78716c]">
+                            <div className="rounded-[10px] border border-[#e3ddd2] bg-[#f4f6f9] p-3">
+                              <p className="font-mono text-[10px] uppercase text-[#6e7682]">
                                 Language
                               </p>
-                              <p className="mt-0.5 font-mono text-xs font-semibold uppercase text-[#161614]">
+                              <p className="mt-0.5 font-mono text-xs font-semibold uppercase text-[#14161a]">
                                 {d.detected_language || "en"}
                               </p>
                             </div>
@@ -2402,17 +2402,17 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
 
                           <div className="mt-5 space-y-3">
                             <div>
-                              <h2 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#78716c]">
+                              <h2 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#6e7682]">
                                 Complaint Description
                               </h2>
-                              <p className="mt-1.5 whitespace-pre-line font-mono text-[13px] leading-relaxed text-[#1c1917]">
+                              <p className="mt-1.5 whitespace-pre-line font-mono text-[13px] leading-relaxed text-[#14161a]">
                                 {d.complaint_text}
                               </p>
                             </div>
 
                             {d.grievance.policy_gate_reason && (
-                              <div className="rounded-[10px] border border-[#e0d9cc] bg-[#f3efe8] px-3.5 py-2.5 text-xs text-[#44403c]">
-                                <strong className="text-[#161614]">Policy Routing:</strong>{" "}
+                              <div className="rounded-[10px] border border-[#edf1f7] bg-[#f4f6f9] px-3.5 py-2.5 text-xs text-[#374151]">
+                                <strong className="text-[#14161a]">Policy Routing:</strong>{" "}
                                 {d.grievance.policy_gate_reason}
                               </div>
                             )}
@@ -2432,11 +2432,11 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                           </div>
 
                           {d.grievance.status === "Resolved" && (
-                            <div className="mt-5 rounded-[12px] border border-[#dfd9ce] bg-[#f3efe8] p-4">
-                              <h3 className="text-sm font-semibold text-[#161614]">
+                            <div className="mt-5 rounded-[12px] border border-[#e9edf3] bg-[#f4f6f9] p-4">
+                              <h3 className="text-sm font-semibold text-[#14161a]">
                                 Verify Resolution
                               </h3>
-                              <p className="mt-0.5 text-xs text-[#57534e]">
+                              <p className="mt-0.5 text-xs text-[#5f6773]">
                                 Confirm if your issue is fixed, or dispute to automatically reopen.
                               </p>
                               {feedbackError && (
@@ -2448,7 +2448,7 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                                 value={feedbackComment}
                                 onChange={(e) => setFeedbackComment(e.target.value)}
                                 placeholder="Optional feedback comment..."
-                                className="mt-2.5 w-full rounded-[10px] border border-[#d6cfc2] bg-[#faf8f4] p-2.5 text-xs focus:border-[#cf6d39] focus:outline-none"
+                                className="mt-2.5 w-full rounded-[10px] border border-[#e2e8f0] bg-[#f7f9fc] p-2.5 text-xs focus:border-[#5a8bd6] focus:outline-none"
                               />
                               <div className="mt-3 flex flex-wrap gap-2.5">
                                 <button
@@ -2474,30 +2474,30 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                           )}
                         </div>
 
-                        <div className="rounded-[16px] border border-[#e0d9cc] bg-[#faf8f4] p-5 sm:p-6">
-                          <h2 className="text-sm font-semibold text-[#161614]">Status History</h2>
+                        <div className="rounded-[16px] border border-[#edf1f7] bg-[#f7f9fc] p-5 sm:p-6">
+                          <h2 className="text-sm font-semibold text-[#14161a]">Status History</h2>
                           <div className="mt-4 space-y-2.5">
                             {sortedHistory.map((h) => (
                               <div
                                 key={h.id}
-                                className="flex flex-wrap items-start justify-between gap-2 rounded-[10px] border border-[#e3ddd2] bg-[#f3efe8] px-3.5 py-2.5 text-xs"
+                                className="flex flex-wrap items-start justify-between gap-2 rounded-[10px] border border-[#e3ddd2] bg-[#f4f6f9] px-3.5 py-2.5 text-xs"
                               >
                                 <div className="min-w-0">
-                                  <span className="font-semibold text-[#161614]">
+                                  <span className="font-semibold text-[#14161a]">
                                     {h.old_status
                                       ? `${h.old_status} → ${h.new_status}`
                                       : h.new_status}
                                   </span>
-                                  <span className="ml-2 font-mono text-[#78716c]">
+                                  <span className="ml-2 font-mono text-[#6e7682]">
                                     ({h.changed_by_actor})
                                   </span>
                                   {h.notes && (
-                                    <p className="mt-1 font-mono text-[11px] text-[#44403c]">
+                                    <p className="mt-1 font-mono text-[11px] text-[#374151]">
                                       {h.notes}
                                     </p>
                                   )}
                                 </div>
-                                <span className="shrink-0 font-mono text-[11px] text-[#78716c]">
+                                <span className="shrink-0 font-mono text-[11px] text-[#6e7682]">
                                   {formatDateTime(h.created_at)}
                                 </span>
                               </div>
@@ -2516,14 +2516,14 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
             <main className="no-scrollbar flex-1 overflow-y-auto">
               <div className="mx-auto max-w-2xl space-y-5 px-5 py-7 sm:px-7">
                 <div>
-                  <h1 className="text-2xl font-bold tracking-tight text-[#161614]">Updates</h1>
-                  <p className="mt-0.5 font-mono text-xs text-[#78716c]">
+                  <h1 className="text-2xl font-bold tracking-tight text-[#14161a]">Updates</h1>
+                  <p className="mt-0.5 font-mono text-xs text-[#6e7682]">
                     Notifications for your submitted complaints.
                   </p>
                 </div>
 
                 {notifications.length === 0 ? (
-                  <div className="rounded-[14px] border border-dashed border-[#d6cfc2] p-10 text-center text-xs text-[#78716c]">
+                  <div className="rounded-[14px] border border-dashed border-[#e2e8f0] p-10 text-center text-xs text-[#6e7682]">
                     No updates yet.
                   </div>
                 ) : (
@@ -2533,19 +2533,19 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                         key={n.id}
                         className={`rounded-[14px] border p-4 text-xs transition-colors ${
                           n.is_read
-                            ? "border-[#e0d9cc] bg-[#faf8f4]/70 text-[#57534e]"
-                            : "border-[#cf6d39]/40 bg-[#cf6d39]/5 text-[#161614]"
+                            ? "border-[#edf1f7] bg-[#f7f9fc]/70 text-[#5f6773]"
+                            : "border-[#5a8bd6]/40 bg-[#5a8bd6]/5 text-[#14161a]"
                         }`}
                       >
                         <p className="text-sm leading-relaxed">{n.message}</p>
-                        <div className="mt-2 flex items-center justify-between font-mono text-[11px] text-[#78716c]">
+                        <div className="mt-2 flex items-center justify-between font-mono text-[11px] text-[#6e7682]">
                           <span>{n.channel}</span>
                           {!n.is_read && (
                             <button
                               suppressHydrationWarning
                               type="button"
                               onClick={() => markReadMut.mutate(n.id)}
-                              className="font-semibold text-[#cf6d39] hover:underline"
+                              className="font-semibold text-[#5a8bd6] hover:underline"
                             >
                               Mark read
                             </button>
@@ -2562,7 +2562,7 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
 
         {/* Right Cream `Details` Panel (Exact SPACE reference card!) */}
         {view === "chat" && detailsOpen && (
-          <aside className="hidden h-full w-[304px] shrink-0 overflow-hidden rounded-[16px] bg-[#f3efe8] lg:block xl:w-[328px]">
+          <aside className="hidden h-full w-[304px] shrink-0 overflow-hidden rounded-[16px] bg-[#f4f6f9] lg:block xl:w-[328px]">
             {renderDetailsContent(false)}
           </aside>
         )}
@@ -2571,14 +2571,14 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
       {/* First-Time User Dedicated Language Picker Popup (3 Circles: मराठी, English, हिन्दी) */}
       {showLangOnboarding && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#121210]/85 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-[22px] border border-[#dfd9ce] bg-[#f3efe8] p-7 text-center shadow-2xl">
-            <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-[12px] bg-[#161614] text-[#cf6d39]">
+          <div className="w-full max-w-md rounded-[22px] border border-[#e9edf3] bg-[#f4f6f9] p-7 text-center shadow-2xl">
+            <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-[12px] bg-[#14161a] text-[#5a8bd6]">
               <Sparkles className="h-5 w-5" />
             </div>
-            <h2 className="mt-4 text-xl font-bold tracking-tight text-[#161614]">
+            <h2 className="mt-4 text-xl font-bold tracking-tight text-[#14161a]">
               Choose your language
             </h2>
-            <p className="mt-1 font-mono text-xs text-[#78716c]">
+            <p className="mt-1 font-mono text-xs text-[#6e7682]">
               तुमची भाषा निवडा · अपनी भाषा चुनें
             </p>
 
@@ -2597,21 +2597,21 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                     <span
                       className={`relative flex h-20 w-20 items-center justify-center rounded-full border-2 text-2xl font-bold transition-all sm:h-24 sm:w-24 sm:text-3xl ${
                         active
-                          ? "border-[#cf6d39] bg-[#cf6d39] text-white shadow-[0_10px_24px_-12px_rgba(207,109,57,0.45)] scale-105"
-                          : "border-[#d6cfc2] bg-[#faf8f4] text-[#161614] hover:border-[#cf6d39]/70"
+                          ? "border-[#5a8bd6] bg-[#5a8bd6] text-white shadow-[0_10px_24px_-12px_rgba(207,109,57,0.45)] scale-105"
+                          : "border-[#e2e8f0] bg-[#f7f9fc] text-[#14161a] hover:border-[#5a8bd6]/70"
                       }`}
                     >
                       {item.glyph}
                       {active && (
-                        <span className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full border-2 border-[#f3efe8] bg-[#161614] text-white">
+                        <span className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full border-2 border-[#f4f6f9] bg-[#14161a] text-white">
                           <Check className="h-3.5 w-3.5" />
                         </span>
                       )}
                     </span>
-                    <span className="text-sm font-semibold text-[#161614]">
+                    <span className="text-sm font-semibold text-[#14161a]">
                       {item.nativeLabel}
                     </span>
-                    <span className="font-mono text-[10px] text-[#78716c]">
+                    <span className="font-mono text-[10px] text-[#6e7682]">
                       {item.englishLabel}
                     </span>
                   </button>
@@ -2623,7 +2623,7 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
               suppressHydrationWarning
               type="button"
               onClick={handleConfirmOnboardingLang}
-              className="mt-7 flex w-full items-center justify-center gap-2 rounded-[12px] bg-[#161614] py-3 text-sm font-semibold text-white transition-all hover:bg-[#cf6d39]"
+              className="mt-7 flex w-full items-center justify-center gap-2 rounded-[12px] bg-[#14161a] py-3 text-sm font-semibold text-white transition-all hover:bg-[#5a8bd6]"
             >
               Continue <ArrowRight className="h-4 w-4" />
             </button>
@@ -2638,36 +2638,36 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
           onClick={() => setDetailsExpanded(false)}
         >
           <div
-            className="flex max-h-[88dvh] w-full max-w-4xl flex-col overflow-hidden rounded-[20px] border border-[#d6cfc2] bg-[#f3efe8] shadow-2xl"
+            className="flex max-h-[88dvh] w-full max-w-4xl flex-col overflow-hidden rounded-[20px] border border-[#e2e8f0] bg-[#f4f6f9] shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#dfd9ce] px-6 py-4">
+            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#e9edf3] px-6 py-4">
               <div className="flex items-center gap-3 min-w-0">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-[#cf6d39]/15 text-[#cf6d39]">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-[#5a8bd6]/15 text-[#5a8bd6]">
                   <CategoryIcon className="h-5 w-5" />
                 </span>
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="truncate text-lg font-bold tracking-tight text-[#161614]">
+                    <h2 className="truncate text-lg font-bold tracking-tight text-[#14161a]">
                       {hasRealCategory ? categoryTitle : "Complaint Draft"}
                     </h2>
                     <span
                       className={`inline-flex items-center gap-1.5 rounded-[6px] px-2.5 py-0.5 font-mono text-[11px] font-semibold ${
                         draftReady
                           ? "bg-[#22c55e]/15 text-[#15803d]"
-                          : "bg-[#cf6d39]/15 text-[#c2410c]"
+                          : "bg-[#5a8bd6]/15 text-[#c2410c]"
                       }`}
                     >
                       <span
                         className={`h-1.5 w-1.5 rounded-full ${
-                          draftReady ? "bg-[#22c55e]" : "bg-[#cf6d39]"
+                          draftReady ? "bg-[#22c55e]" : "bg-[#5a8bd6]"
                         }`}
                       />
                       {draftReady ? "Ready to submit" : "Collecting details"}
                     </span>
                   </div>
                   {subcategoryTitle && (
-                    <p className="truncate text-xs text-[#57534e]">{subcategoryTitle}</p>
+                    <p className="truncate text-xs text-[#5f6773]">{subcategoryTitle}</p>
                   )}
                 </div>
               </div>
@@ -2677,7 +2677,7 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                   suppressHydrationWarning
                   type="button"
                   onClick={() => setIsEditingDraft((p) => !p)}
-                  className="inline-flex items-center gap-1.5 rounded-[10px] border border-[#d6cfc2] bg-[#faf8f4] px-3.5 py-1.5 text-xs font-semibold text-[#292524] hover:border-[#cf6d39]"
+                  className="inline-flex items-center gap-1.5 rounded-[10px] border border-[#e2e8f0] bg-[#f7f9fc] px-3.5 py-1.5 text-xs font-semibold text-[#1f2937] hover:border-[#5a8bd6]"
                 >
                   <Pencil className="h-3.5 w-3.5" />
                   {isEditingDraft ? "Done editing" : "Edit details"}
@@ -2687,7 +2687,7 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                   type="button"
                   onClick={() => setDetailsExpanded(false)}
                   title="Close full view"
-                  className="flex h-9 w-9 items-center justify-center rounded-[10px] border border-[#d6cfc2] bg-[#faf8f4] text-[#44403c] hover:bg-[#e9e3d8]"
+                  className="flex h-9 w-9 items-center justify-center rounded-[10px] border border-[#e2e8f0] bg-[#f7f9fc] text-[#374151] hover:bg-[#e9e3d8]"
                 >
                   <Minimize2 className="h-4 w-4" />
                 </button>
@@ -2699,11 +2699,11 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                 <div className="space-y-4 md:col-span-7">
                   {!isEditingDraft ? (
                     <>
-                      <div className="rounded-[14px] border border-[#e0d9cc] bg-[#faf8f4] p-4">
-                        <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#78716c]">
+                      <div className="rounded-[14px] border border-[#edf1f7] bg-[#f7f9fc] p-4">
+                        <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#6e7682]">
                           Description
                         </p>
-                        <p className="mt-2 whitespace-pre-line font-mono text-[13px] leading-relaxed text-[#1c1917]">
+                        <p className="mt-2 whitespace-pre-line font-mono text-[13px] leading-relaxed text-[#14161a]">
                           {hasRealCategory
                             ? confirmedDesc
                             : "Describe your civic issue in the chat to craft the full description."}
@@ -2711,10 +2711,10 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                       </div>
 
                       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                        <div className="rounded-[12px] border border-[#e0d9cc] bg-[#faf8f4] p-3">
-                          <p className="font-mono text-[10px] text-[#78716c]">Location</p>
-                          <p className="mt-1 flex items-start gap-1 text-xs font-semibold text-[#161614]">
-                            <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#cf6d39]" />
+                        <div className="rounded-[12px] border border-[#edf1f7] bg-[#f7f9fc] p-3">
+                          <p className="font-mono text-[10px] text-[#6e7682]">Location</p>
+                          <p className="mt-1 flex items-start gap-1 text-xs font-semibold text-[#14161a]">
+                            <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#5a8bd6]" />
                             <span>
                               {confirmedLocality && confirmedTaluka
                                 ? `${confirmedLocality}, ${confirmedTaluka}`
@@ -2722,38 +2722,38 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                             </span>
                           </p>
                         </div>
-                        <div className="rounded-[12px] border border-[#e0d9cc] bg-[#faf8f4] p-3">
-                          <p className="font-mono text-[10px] text-[#78716c]">Urgency</p>
+                        <div className="rounded-[12px] border border-[#edf1f7] bg-[#f7f9fc] p-3">
+                          <p className="font-mono text-[10px] text-[#6e7682]">Urgency</p>
                           <div className="mt-1">
                             <PriorityBadge priority={draft.extraction.urgency || "MEDIUM"} />
                           </div>
                         </div>
-                        <div className="rounded-[12px] border border-[#e0d9cc] bg-[#faf8f4] p-3">
-                          <p className="font-mono text-[10px] text-[#78716c]">Match</p>
-                          <p className="mt-1 font-mono text-sm font-bold text-[#161614]">
+                        <div className="rounded-[12px] border border-[#edf1f7] bg-[#f7f9fc] p-3">
+                          <p className="font-mono text-[10px] text-[#6e7682]">Match</p>
+                          <p className="mt-1 font-mono text-sm font-bold text-[#14161a]">
                             {Math.round((draft.extraction.confidence || 0) * 100)}%
                           </p>
                         </div>
-                        <div className="rounded-[12px] border border-[#e0d9cc] bg-[#faf8f4] p-3">
-                          <p className="font-mono text-[10px] text-[#78716c]">Created</p>
-                          <p className="mt-1 font-mono text-xs font-semibold text-[#161614]">
+                        <div className="rounded-[12px] border border-[#edf1f7] bg-[#f7f9fc] p-3">
+                          <p className="font-mono text-[10px] text-[#6e7682]">Created</p>
+                          <p className="mt-1 font-mono text-xs font-semibold text-[#14161a]">
                             {createdDateLabel || "Today"}
                           </p>
                         </div>
                       </div>
                     </>
                   ) : (
-                    <div className="space-y-3 rounded-[14px] border border-[#e0d9cc] bg-[#faf8f4] p-4">
+                    <div className="space-y-3 rounded-[14px] border border-[#edf1f7] bg-[#f7f9fc] p-4">
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div>
-                          <label className="mb-1 block text-xs font-medium text-[#57534e]">
+                          <label className="mb-1 block text-xs font-medium text-[#5f6773]">
                             Category
                           </label>
                           <select
                             suppressHydrationWarning
                             value={confirmedCatId}
                             onChange={(e) => setConfirmedCatId(e.target.value)}
-                            className="w-full rounded-[8px] border border-[#d6cfc2] bg-white px-3 py-2 text-xs focus:border-[#cf6d39] focus:outline-none"
+                            className="w-full rounded-[8px] border border-[#e2e8f0] bg-white px-3 py-2 text-xs focus:border-[#5a8bd6] focus:outline-none"
                           >
                             {categoriesQ.data?.map((c) => (
                               <option key={c.category_id} value={c.category_id}>
@@ -2763,14 +2763,14 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                           </select>
                         </div>
                         <div>
-                          <label className="mb-1 block text-xs font-medium text-[#57534e]">
+                          <label className="mb-1 block text-xs font-medium text-[#5f6773]">
                             Taluka
                           </label>
                           <select
                             suppressHydrationWarning
                             value={confirmedTaluka}
                             onChange={(e) => setConfirmedTaluka(e.target.value)}
-                            className="w-full rounded-[8px] border border-[#d6cfc2] bg-white px-3 py-2 text-xs focus:border-[#cf6d39] focus:outline-none"
+                            className="w-full rounded-[8px] border border-[#e2e8f0] bg-white px-3 py-2 text-xs focus:border-[#5a8bd6] focus:outline-none"
                           >
                             <option value="">Select Taluka...</option>
                             {NANDED_TALUKAS.map((tal) => (
@@ -2782,7 +2782,7 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                         </div>
                       </div>
                       <div>
-                        <label className="mb-1 block text-xs font-medium text-[#57534e]">
+                        <label className="mb-1 block text-xs font-medium text-[#5f6773]">
                           Locality / Landmark
                         </label>
                         <input
@@ -2790,11 +2790,11 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                           value={confirmedLocality}
                           onChange={(e) => setConfirmedLocality(e.target.value)}
                           placeholder="Area, ward, or landmark"
-                          className="w-full rounded-[8px] border border-[#d6cfc2] bg-white px-3 py-2 text-xs focus:border-[#cf6d39] focus:outline-none"
+                          className="w-full rounded-[8px] border border-[#e2e8f0] bg-white px-3 py-2 text-xs focus:border-[#5a8bd6] focus:outline-none"
                         />
                       </div>
                       <div>
-                        <label className="mb-1 block text-xs font-medium text-[#57534e]">
+                        <label className="mb-1 block text-xs font-medium text-[#5f6773]">
                           Summary
                         </label>
                         <textarea
@@ -2802,7 +2802,7 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                           rows={4}
                           value={confirmedDesc}
                           onChange={(e) => setConfirmedDesc(e.target.value)}
-                          className="w-full rounded-[8px] border border-[#d6cfc2] bg-white p-3 font-mono text-xs leading-relaxed focus:border-[#cf6d39] focus:outline-none"
+                          className="w-full rounded-[8px] border border-[#e2e8f0] bg-white p-3 font-mono text-xs leading-relaxed focus:border-[#5a8bd6] focus:outline-none"
                         />
                       </div>
                     </div>
@@ -2810,12 +2810,12 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
 
                   {draft.extraction.additional_issue_records &&
                     draft.extraction.additional_issue_records.length > 0 && (
-                      <div className="space-y-2.5 rounded-[14px] border border-[#cf6d39]/30 bg-[#cf6d39]/5 p-4">
+                      <div className="space-y-2.5 rounded-[14px] border border-[#5a8bd6]/30 bg-[#5a8bd6]/5 p-4">
                         <div className="flex items-center justify-between gap-2">
                           <p className="font-mono text-xs font-semibold text-[#c2410c]">
                             Also Detected ({draft.extraction.additional_issue_records.length})
                           </p>
-                          <span className="rounded-[6px] bg-[#cf6d39]/15 px-2.5 py-0.5 text-[10px] font-semibold text-[#c2410c]">
+                          <span className="rounded-[6px] bg-[#5a8bd6]/15 px-2.5 py-0.5 text-[10px] font-semibold text-[#c2410c]">
                             Auto-split tickets
                           </span>
                         </div>
@@ -2823,13 +2823,13 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                           {draft.extraction.additional_issue_records.map((sec, idx) => (
                             <div
                               key={`${sec.category_id}-${idx}`}
-                              className="rounded-[10px] border border-[#e0d9cc] bg-[#faf8f4] p-3 text-xs"
+                              className="rounded-[10px] border border-[#edf1f7] bg-[#f7f9fc] p-3 text-xs"
                             >
-                              <p className="font-semibold text-[#161614]">
+                              <p className="font-semibold text-[#14161a]">
                                 {idx + 2}. {sec.category_name}
                                 {sec.subcategory ? ` → ${sec.subcategory}` : ""}
                               </p>
-                              <p className="mt-1 font-mono text-[11px] leading-relaxed text-[#44403c]">
+                              <p className="mt-1 font-mono text-[11px] leading-relaxed text-[#374151]">
                                 {sec.description}
                               </p>
                             </div>
@@ -2849,17 +2849,17 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
 
                   {draft.extraction.missing_fields &&
                     draft.extraction.missing_fields.length > 0 && (
-                      <div className="rounded-[14px] border border-[#e0d9cc] bg-[#faf8f4] p-4">
-                        <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#78716c]">
+                      <div className="rounded-[14px] border border-[#edf1f7] bg-[#f7f9fc] p-4">
+                        <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#6e7682]">
                           Helpful to add
                         </p>
                         <ul className="mt-2 space-y-1.5">
                           {draft.extraction.missing_fields.map((field) => (
                             <li
                               key={field}
-                              className="flex items-center gap-2 text-xs text-[#292524]"
+                              className="flex items-center gap-2 text-xs text-[#1f2937]"
                             >
-                              <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#cf6d39]" />
+                              <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#5a8bd6]" />
                               <span>{formatMissingField(field)}</span>
                             </li>
                           ))}
@@ -2867,9 +2867,9 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                       </div>
                     )}
 
-                  <div className="rounded-[14px] border border-[#e0d9cc] bg-[#faf8f4] p-4">
+                  <div className="rounded-[14px] border border-[#edf1f7] bg-[#f7f9fc] p-4">
                     <div className="flex items-center justify-between">
-                      <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#78716c]">
+                      <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#6e7682]">
                         Evidence ({attachments.length})
                       </p>
                       <button
@@ -2877,7 +2877,7 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                         type="button"
                         disabled={chatLoading}
                         onClick={() => photoInputRef.current?.click()}
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#cf6d39] hover:underline disabled:opacity-50"
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#5a8bd6] hover:underline disabled:opacity-50"
                       >
                         <Plus className="h-3.5 w-3.5" /> Add photo
                       </button>
@@ -2887,7 +2887,7 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                         <AttachmentGallery attachments={attachments} />
                       </div>
                     ) : (
-                      <p className="mt-2 font-mono text-xs text-[#78716c]">
+                      <p className="mt-2 font-mono text-xs text-[#6e7682]">
                         No photos attached yet (optional).
                       </p>
                     )}
@@ -2897,7 +2897,7 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
             </div>
 
             {!draft.submitted_grievance && (
-              <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-[#dfd9ce] bg-[#faf8f4] px-6 py-3.5">
+              <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-[#e9edf3] bg-[#f7f9fc] px-6 py-3.5">
                 <button
                   suppressHydrationWarning
                   type="button"
@@ -2908,7 +2908,7 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                       void handleDiscardDraft(draft.draft_id);
                     }
                   }}
-                  className="rounded-[10px] px-4 py-2 text-xs font-semibold text-[#78716c] hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50"
+                  className="rounded-[10px] px-4 py-2 text-xs font-semibold text-[#6e7682] hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50"
                 >
                   Discard draft
                 </button>
@@ -2917,7 +2917,7 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                     suppressHydrationWarning
                     type="button"
                     onClick={() => setDetailsExpanded(false)}
-                    className="rounded-[10px] border border-[#d6cfc2] bg-white px-4 py-2 text-xs font-semibold text-[#292524] hover:bg-[#e9e3d8]"
+                    className="rounded-[10px] border border-[#e2e8f0] bg-white px-4 py-2 text-xs font-semibold text-[#1f2937] hover:bg-[#e9e3d8]"
                   >
                     Back to chat
                   </button>
@@ -2929,7 +2929,7 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                     className={`inline-flex items-center gap-2 rounded-[10px] px-6 py-2 text-xs font-semibold text-white transition-all disabled:opacity-50 ${
                       draftReady
                         ? "bg-[#15803d] hover:bg-[#166534]"
-                        : "bg-[#cf6d39] hover:bg-[#b95c2b]"
+                        : "bg-[#5a8bd6] hover:bg-[#4273be]"
                     }`}
                   >
                     {chatLoading ? (
@@ -2959,7 +2959,7 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
         >
           <div className="fixed inset-0 bg-[#121210]/60 backdrop-blur-sm" />
           <div
-            className="relative z-10 h-full w-full max-w-[340px] bg-[#f3efe8] shadow-2xl"
+            className="relative z-10 h-full w-full max-w-[340px] bg-[#f4f6f9] shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             {renderDetailsContent(true)}
@@ -2974,21 +2974,21 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
           onClick={() => setTrackModalOpen(false)}
         >
           <div
-            className="w-full max-w-md rounded-[18px] border border-[#d6cfc2] bg-[#f3efe8] p-6 shadow-2xl"
+            className="w-full max-w-md rounded-[18px] border border-[#e2e8f0] bg-[#f4f6f9] p-6 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-[#161614]">Track Complaint Ticket</h3>
+              <h3 className="text-base font-bold text-[#14161a]">Track Complaint Ticket</h3>
               <button
                 suppressHydrationWarning
                 type="button"
                 onClick={() => setTrackModalOpen(false)}
-                className="rounded-[8px] p-1 text-[#78716c] hover:bg-[#e5dfd3] hover:text-[#161614]"
+                className="rounded-[8px] p-1 text-[#6e7682] hover:bg-[#e5dfd3] hover:text-[#14161a]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <p className="mt-1 font-mono text-xs text-[#78716c]">
+            <p className="mt-1 font-mono text-xs text-[#6e7682]">
               Enter your tracking code (e.g. GRV-LIVE-A1B2C3)
             </p>
             <form onSubmit={handleTrackLookup} className="mt-4 flex gap-2">
@@ -2997,13 +2997,13 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                 value={trackInput}
                 onChange={(e) => setTrackInput(e.target.value)}
                 placeholder="GRV-LIVE-..."
-                className="flex-1 rounded-[10px] border border-[#d6cfc2] bg-[#faf8f4] px-3.5 py-2 font-mono text-sm text-[#161614] focus:border-[#cf6d39] focus:outline-none"
+                className="flex-1 rounded-[10px] border border-[#e2e8f0] bg-[#f7f9fc] px-3.5 py-2 font-mono text-sm text-[#14161a] focus:border-[#5a8bd6] focus:outline-none"
               />
               <button
                 suppressHydrationWarning
                 type="submit"
                 disabled={trackingLoading}
-                className="rounded-[10px] bg-[#cf6d39] px-5 py-2 text-sm font-semibold text-white hover:bg-[#b95c2b] disabled:opacity-50"
+                className="rounded-[10px] bg-[#5a8bd6] px-5 py-2 text-sm font-semibold text-white hover:bg-[#4273be] disabled:opacity-50"
               >
                 {trackingLoading ? "..." : "Track"}
               </button>
@@ -3016,21 +3016,21 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
             )}
 
             {trackResult && (
-              <div className="mt-4 space-y-1.5 rounded-[12px] border border-[#e0d9cc] bg-[#faf8f4] p-3.5 text-xs">
+              <div className="mt-4 space-y-1.5 rounded-[12px] border border-[#edf1f7] bg-[#f7f9fc] p-3.5 text-xs">
                 <div className="flex items-center justify-between">
-                  <span className="font-mono font-bold text-[#161614]">
+                  <span className="font-mono font-bold text-[#14161a]">
                     {trackResult.tracking_code}
                   </span>
                   <StatusBadge status={trackResult.status} />
                 </div>
-                <p className="font-mono text-[#44403c]">
+                <p className="font-mono text-[#374151]">
                   Dept: <strong>{trackResult.department_id}</strong> ·{" "}
                   {trackResult.broad_location_taluka} · SLA: {trackResult.sla_days}d
                 </p>
                 <Link
                   href={`/track/${encodeURIComponent(trackResult.tracking_code)}`}
                   onClick={() => setTrackModalOpen(false)}
-                  className="inline-flex items-center gap-1 pt-1 font-semibold text-[#cf6d39] hover:underline"
+                  className="inline-flex items-center gap-1 pt-1 font-semibold text-[#5a8bd6] hover:underline"
                 >
                   Open full status timeline <ArrowRight className="h-3 w-3" />
                 </Link>

@@ -15,8 +15,8 @@ export function MonthlyDailyLineChart({
   onBack,
   onChangeMetric,
 }: {
-  monthKey: string; // e.g. "2026-12"
-  monthLabel: string; // e.g. "Dec 2026"
+  monthKey: string;
+  monthLabel: string;
   metric: "assigned" | "resolved";
   grievances: GrievanceSummaryItem[];
   loading: boolean;
@@ -65,7 +65,6 @@ export function MonthlyDailyLineChart({
     series[0] || { shortDate: "—", daily: 0, cumulative: 0, day: 1, key: "" }
   );
 
-  // Chart geometry
   const W = 720;
   const H = 205;
   const PAD_L = 34;
@@ -92,13 +91,12 @@ export function MonthlyDailyLineChart({
       ? `${linePath} L ${xOf(series.length - 1).toFixed(1)} ${(PAD_T + plotH).toFixed(1)} L ${xOf(0).toFixed(1)} ${(PAD_T + plotH).toFixed(1)} Z`
       : "";
 
-  const accent = metric === "resolved" ? "#059669" : "#cf6d39";
+  const accent = metric === "resolved" ? "#3fb86a" : "#6c9be0";
   const gradId = `daily-line-grad-${metric}`;
   const activePoint = hoverIdx !== null ? series[hoverIdx] : null;
   const activeX = hoverIdx !== null ? xOf(hoverIdx) : 0;
   const activeY = activePoint ? yOf(valOf(activePoint)) : 0;
 
-  // Keep floating tooltip inside chart horizontally
   const tooltipLeftPct =
     hoverIdx !== null && series.length > 1
       ? Math.min(76, Math.max(8, (hoverIdx / (series.length - 1)) * 100))
@@ -106,27 +104,25 @@ export function MonthlyDailyLineChart({
 
   return (
     <div className="space-y-3">
-      {/* Top Controls Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <button
             suppressHydrationWarning
             type="button"
             onClick={onBack}
-            className="inline-flex items-center gap-1 rounded-full border border-[#d6cfc2] bg-[#faf8f4] px-2.5 py-1 text-[11px] font-semibold text-[#292524] transition hover:border-[#cf6d39] hover:text-[#b95c2b]"
+            className="inline-flex items-center gap-1 rounded-full bg-[#f4f6f9] px-3 py-1 text-[11px] font-semibold text-[#14161a] transition hover:bg-[#eaf1fb] hover:text-[#3b6eb5]"
           >
             <ArrowLeft className="h-3 w-3" />
             Monthly
           </button>
           <div className="flex items-center gap-1.5">
             <TrendingUp className="h-3.5 w-3.5" style={{ color: accent }} />
-            <span className="text-xs font-bold text-[#161614]">{monthLabel} Daily Trend</span>
+            <span className="text-xs font-bold text-[#14161a]">{monthLabel} Daily Trend</span>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          {/* Cumulative vs Daily */}
-          <div className="inline-flex rounded-full border border-[#e5ded2] bg-[#faf8f4] p-0.5 text-[10px]">
+          <div className="inline-flex rounded-full bg-[#f4f6f9] p-0.5 text-[10px]">
             {(["cumulative", "daily"] as const).map((m) => (
               <button
                 key={m}
@@ -134,7 +130,7 @@ export function MonthlyDailyLineChart({
                 type="button"
                 onClick={() => setMode(m)}
                 className={`rounded-full px-2.5 py-1 font-semibold capitalize transition ${
-                  mode === m ? "bg-[#24221f] text-white" : "text-[#78716c]"
+                  mode === m ? "bg-[#121316] text-white" : "text-[#6e7682]"
                 }`}
               >
                 {m}
@@ -142,8 +138,7 @@ export function MonthlyDailyLineChart({
             ))}
           </div>
 
-          {/* Assigned vs Resolved */}
-          <div className="inline-flex rounded-full border border-[#e5ded2] bg-[#faf8f4] p-0.5 text-[10px]">
+          <div className="inline-flex rounded-full bg-[#f4f6f9] p-0.5 text-[10px]">
             {(["assigned", "resolved"] as const).map((m) => (
               <button
                 key={m}
@@ -151,7 +146,7 @@ export function MonthlyDailyLineChart({
                 type="button"
                 onClick={() => onChangeMetric(m)}
                 className={`rounded-full px-2.5 py-1 font-semibold capitalize transition ${
-                  metric === m ? "bg-[#24221f] text-white" : "text-[#78716c]"
+                  metric === m ? "bg-[#121316] text-white" : "text-[#6e7682]"
                 }`}
               >
                 {m}
@@ -161,30 +156,28 @@ export function MonthlyDailyLineChart({
         </div>
       </div>
 
-      {/* Mini Trading-Style KPI Strip */}
-      <div className="flex flex-wrap items-center gap-4 rounded-xl border border-[#ece5d8] bg-[#faf8f4] px-3.5 py-2 text-[11px]">
+      <div className="flex flex-wrap items-center gap-4 rounded-2xl bg-[#f4f6f9] px-4 py-2 text-[11px]">
         <div>
-          <span className="text-[#78716c]">Month Total: </span>
-          <strong className="font-mono text-[#161614]">{totalCount}</strong>
+          <span className="text-[#6e7682]">Month Total: </span>
+          <strong className="text-[#14161a]">{totalCount}</strong>
         </div>
         <div>
-          <span className="text-[#78716c]">Peak Day: </span>
-          <strong className="font-mono text-[#161614]">
+          <span className="text-[#6e7682]">Peak Day: </span>
+          <strong className="text-[#14161a]">
             {peakPoint.daily > 0 ? `${peakPoint.shortDate} (${peakPoint.daily})` : "—"}
           </strong>
         </div>
         <div>
-          <span className="text-[#78716c]">Active Days: </span>
-          <strong className="font-mono text-[#161614]">{activeDays}</strong>
+          <span className="text-[#6e7682]">Active Days: </span>
+          <strong className="text-[#14161a]">{activeDays}</strong>
         </div>
       </div>
 
-      {/* Interactive Area / Line Chart */}
       {loading ? (
-        <div className="h-[205px] animate-pulse rounded-xl bg-[#f3efe8]" />
+        <div className="h-[205px] animate-pulse rounded-2xl bg-[#f4f6f9]" />
       ) : (
         <div
-          className="relative rounded-xl border border-[#ece5d8] bg-gradient-to-b from-white to-[#faf8f4]/60 p-1"
+          className="relative rounded-2xl bg-[#fafbfd] p-2"
           onMouseLeave={() => setHoverIdx(null)}
         >
           <svg viewBox={`0 0 ${W} ${H}`} className="h-[205px] w-full">
@@ -195,7 +188,6 @@ export function MonthlyDailyLineChart({
               </linearGradient>
             </defs>
 
-            {/* Horizontal dashed grid lines + Y labels */}
             {yTicks.map((tv) => (
               <g key={`yg-${tv}`}>
                 <line
@@ -203,7 +195,7 @@ export function MonthlyDailyLineChart({
                   y1={yOf(tv)}
                   x2={W - PAD_R}
                   y2={yOf(tv)}
-                  stroke={tv === 0 ? "#dfd7c8" : "#eee8dc"}
+                  stroke={tv === 0 ? "#dde3ed" : "#edf1f7"}
                   strokeDasharray={tv === 0 ? undefined : "4 4"}
                   strokeWidth={1}
                 />
@@ -211,16 +203,14 @@ export function MonthlyDailyLineChart({
                   x={PAD_L - 8}
                   y={yOf(tv) + 3.5}
                   textAnchor="end"
-                  fill="#8e887f"
+                  fill="#9aa2ae"
                   fontSize="10"
-                  className="font-mono"
                 >
                   {tv}
                 </text>
               </g>
             ))}
 
-            {/* X-axis day ticks */}
             {series.map((s, i) => {
               const show = s.day === 1 || s.day % 5 === 0 || i === series.length - 1;
               if (!show) return null;
@@ -230,29 +220,26 @@ export function MonthlyDailyLineChart({
                   x={xOf(i)}
                   y={H - 8}
                   textAnchor="middle"
-                  fill="#8e887f"
+                  fill="#9aa2ae"
                   fontSize="10"
-                  className="font-mono"
                 >
                   {s.day}
                 </text>
               );
             })}
 
-            {/* Area fill & crisp line */}
             {areaPath && <path d={areaPath} fill={`url(#${gradId})`} />}
             {linePath && (
               <path
                 d={linePath}
                 fill="none"
                 stroke={accent}
-                strokeWidth={2.4}
+                strokeWidth={2.5}
                 strokeLinejoin="round"
                 strokeLinecap="round"
               />
             )}
 
-            {/* Non-zero day dots */}
             {series.map((s, i) =>
               s.daily > 0 ? (
                 <circle
@@ -267,7 +254,6 @@ export function MonthlyDailyLineChart({
               ) : null
             )}
 
-            {/* Interactive vertical crosshair & glowing hover dot */}
             {activePoint && (
               <>
                 <line
@@ -285,7 +271,6 @@ export function MonthlyDailyLineChart({
               </>
             )}
 
-            {/* Invisible hover columns for smooth scrubbing like a trading chart */}
             {series.map((s, i) => (
               <rect
                 key={`hit-${s.key}`}
@@ -301,22 +286,21 @@ export function MonthlyDailyLineChart({
             ))}
           </svg>
 
-          {/* Floating Trading Tooltip */}
           {activePoint && (
             <div
-              className="pointer-events-none absolute top-2 -translate-x-1/2 rounded-xl border border-[#dfd7c8] bg-[#1e1d1a]/95 px-3 py-2 text-[11px] text-white shadow-lg backdrop-blur-xs"
+              className="pointer-events-none absolute top-2 -translate-x-1/2 rounded-xl bg-[#121316] px-3 py-2 text-[11px] text-white shadow-lg"
               style={{ left: `${tooltipLeftPct}%` }}
             >
-              <p className="font-mono text-[10px] font-semibold text-[#d6cfc2]">
+              <p className="text-[10px] font-semibold text-[#9aa2ae]">
                 {activePoint.shortDate}
               </p>
               <div className="mt-1 flex items-center justify-between gap-4">
-                <span className="text-[#c7c0b6]">Daily</span>
-                <span className="font-mono font-bold">{activePoint.daily}</span>
+                <span className="text-[#c5cbd6]">Daily</span>
+                <span className="font-bold">{activePoint.daily}</span>
               </div>
               <div className="flex items-center justify-between gap-4">
-                <span className="text-[#c7c0b6]">Cumulative</span>
-                <span className="font-mono font-bold" style={{ color: accent === "#cf6d39" ? "#f2aa82" : "#6ee7b7" }}>
+                <span className="text-[#c5cbd6]">Cumulative</span>
+                <span className="font-bold" style={{ color: accent === "#6c9be0" ? "#8fb3e8" : "#6ee7b7" }}>
                   {activePoint.cumulative}
                 </span>
               </div>

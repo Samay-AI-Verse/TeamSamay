@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -34,16 +34,16 @@ const RESOLVED_STATUSES = new Set(["Resolved", "Closed"]);
 function statusRing(status: string, sensitive: boolean) {
   if (sensitive) return "border-rose-300 bg-rose-50/80";
   if (RESOLVED_STATUSES.has(status)) return "border-emerald-300 bg-emerald-50/60";
-  if (status === "Pending Human Review") return "border-[#cf6d39]/70 bg-[#fdf6f0]";
+  if (status === "Pending Human Review") return "border-amber-300 bg-amber-50/70";
   if (status === "In Progress") return "border-blue-300 bg-blue-50/60";
   if (status === "Reopened") return "border-red-300 bg-red-50/70";
-  return "border-[#d8d0c2] bg-white";
+  return "border-slate-200 bg-white";
 }
 
 function statusDot(status: string, sensitive: boolean) {
   if (sensitive) return "bg-rose-600";
   if (RESOLVED_STATUSES.has(status)) return "bg-emerald-600";
-  if (status === "Pending Human Review") return "bg-[#cf6d39]";
+  if (status === "Pending Human Review") return "bg-amber-500";
   if (status === "In Progress") return "bg-blue-600";
   if (status === "Reopened") return "bg-red-600";
   return "bg-slate-500";
@@ -77,7 +77,7 @@ function statusPillMeta(status: string, sensitive: boolean): { label: string; cl
   if (status === "Pending Human Review") {
     return {
       label: "Pending Review",
-      className: "border-[#cf6d39]/30 bg-[#f9e7dc] text-[#9a461c]",
+      className: "border-amber-200 bg-amber-100/90 text-amber-800",
     };
   }
   if (status === "Reopened") {
@@ -88,14 +88,14 @@ function statusPillMeta(status: string, sensitive: boolean): { label: string; cl
   }
   return {
     label: status || "Open",
-    className: "border-[#d8d0c2] bg-[#f3efe8] text-[#57534e]",
+    className: "border-slate-200 bg-[#f4f6f9] text-[#5f6773]",
   };
 }
 
 function edgeStroke(status: string, sensitive: boolean) {
   if (sensitive) return "#be123c";
   if (RESOLVED_STATUSES.has(status)) return "#15803d";
-  if (status === "Pending Human Review") return "#cf6d39";
+  if (status === "Pending Human Review") return "#d97706";
   if (status === "In Progress") return "#2563eb";
   if (status === "Reopened") return "#b91c1c";
   return "#94a3b8";
@@ -533,10 +533,10 @@ export function IncidentGraph({
   };
 
   return (
-    <div className="flex h-full w-full flex-col overflow-hidden bg-[#f3efe8]">
+    <div className="flex h-full w-full flex-col overflow-hidden bg-[#f4f6f9]">
       {/* Fixed Single-Row Non-Wrapping Controls Strip (never shifts search bar downward) */}
       <div className="z-20 flex h-[54px] shrink-0 flex-nowrap items-center justify-between gap-2.5 overflow-hidden px-4 sm:px-5">
-        <div className="flex min-w-0 flex-nowrap items-center gap-1 overflow-hidden rounded-full border border-[#d6cfc2] bg-white/95 px-3 py-1.5 text-xs shadow-xs">
+        <div className="flex min-w-0 flex-nowrap items-center gap-1 overflow-hidden rounded-full border border-[#e2e8f0] bg-white/95 px-3 py-1.5 text-xs shadow-xs">
           <button
             suppressHydrationWarning
             type="button"
@@ -547,14 +547,14 @@ export function IncidentGraph({
               setSelectedComplaint(null);
             }}
             className={`shrink-0 font-semibold transition ${
-              !selectedTaluka ? "text-[#cf6d39]" : "text-[#44403c] hover:text-[#161614]"
+              !selectedTaluka ? "text-[#5a8bd6]" : "text-[#374151] hover:text-[#14161a]"
             }`}
           >
             District
           </button>
           {selectedTaluka && (
             <>
-              <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#a8a29e]" />
+              <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#9aa2ae]" />
               <button
                 suppressHydrationWarning
                 type="button"
@@ -564,7 +564,7 @@ export function IncidentGraph({
                   setSelectedComplaint(null);
                 }}
                 className={`max-w-[110px] truncate font-semibold transition lg:max-w-[140px] ${
-                  !selectedDeptId ? "text-[#cf6d39]" : "text-[#44403c] hover:text-[#161614]"
+                  !selectedDeptId ? "text-[#5a8bd6]" : "text-[#374151] hover:text-[#14161a]"
                 }`}
               >
                 {selectedTaluka}
@@ -573,14 +573,14 @@ export function IncidentGraph({
           )}
           {selectedDeptId && (
             <>
-              <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#a8a29e]" />
+              <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#9aa2ae]" />
               <button
                 suppressHydrationWarning
                 type="button"
                 title={deptNameMap.get(selectedDeptId) || selectedDeptId}
                 onClick={() => setSelectedComplaint(null)}
                 className={`max-w-[130px] truncate font-semibold transition lg:max-w-[180px] ${
-                  !selectedComplaint ? "text-[#cf6d39]" : "text-[#44403c] hover:text-[#161614]"
+                  !selectedComplaint ? "text-[#5a8bd6]" : "text-[#374151] hover:text-[#14161a]"
                 }`}
               >
                 {deptNameMap.get(selectedDeptId) || selectedDeptId}
@@ -589,10 +589,10 @@ export function IncidentGraph({
           )}
           {selectedComplaint && (
             <>
-              <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#a8a29e]" />
+              <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#9aa2ae]" />
               <span
                 title={selectedComplaint.tracking_code}
-                className="max-w-[115px] truncate font-mono font-bold text-[#cf6d39]"
+                className="max-w-[115px] truncate font-mono font-bold text-[#5a8bd6]"
               >
                 {selectedComplaint.tracking_code}
               </span>
@@ -608,14 +608,14 @@ export function IncidentGraph({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search taluka, dept, ticket..."
-              className="w-[155px] rounded-full border border-[#d6cfc2] bg-white py-1.5 pl-9 pr-3 text-xs text-[#161614] shadow-xs placeholder:text-[#8c857a] focus:border-[#cf6d39] focus:outline-none xl:w-[215px]"
+              className="w-[155px] rounded-full border border-[#e2e8f0] bg-white py-1.5 pl-9 pr-3 text-xs text-[#14161a] shadow-xs placeholder:text-[#8c857a] focus:border-[#5a8bd6] focus:outline-none xl:w-[215px]"
             />
           </div>
           <select
             suppressHydrationWarning
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="shrink-0 rounded-full border border-[#d6cfc2] bg-white px-2.5 py-1.5 text-xs font-medium text-[#292524] shadow-xs focus:border-[#cf6d39] focus:outline-none"
+            className="shrink-0 rounded-full border border-[#e2e8f0] bg-white px-2.5 py-1.5 text-xs font-medium text-[#1f2937] shadow-xs focus:border-[#5a8bd6] focus:outline-none"
           >
             <option value="">All Status</option>
             <option value="Pending Human Review">In Review</option>
@@ -628,7 +628,7 @@ export function IncidentGraph({
             suppressHydrationWarning
             value={priorityFilter}
             onChange={(e) => setPriorityFilter(e.target.value)}
-            className="shrink-0 rounded-full border border-[#d6cfc2] bg-white px-2.5 py-1.5 text-xs font-medium text-[#292524] shadow-xs focus:border-[#cf6d39] focus:outline-none"
+            className="shrink-0 rounded-full border border-[#e2e8f0] bg-white px-2.5 py-1.5 text-xs font-medium text-[#1f2937] shadow-xs focus:border-[#5a8bd6] focus:outline-none"
           >
             <option value="">All Priority</option>
             <option value="CRITICAL">Critical</option>
@@ -641,7 +641,7 @@ export function IncidentGraph({
               suppressHydrationWarning
               type="button"
               onClick={handleBack}
-              className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#d6cfc2] bg-white px-3 py-1.5 text-xs font-semibold text-[#292524] shadow-xs hover:border-[#cf6d39]"
+              className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#e2e8f0] bg-white px-3 py-1.5 text-xs font-semibold text-[#1f2937] shadow-xs hover:border-[#5a8bd6]"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               Back
@@ -693,7 +693,7 @@ export function IncidentGraph({
                     key={`e-dt-${t.taluka}`}
                     d={bezier(COL1_X + COL1_W, rootCenterY, COL2_X, ty)}
                     fill="none"
-                    stroke={active ? "#cf6d39" : "#d0c7b7"}
+                    stroke={active ? "#2563eb" : "#cbd5e1"}
                     strokeWidth={active ? 2.6 : 1.5}
                     strokeOpacity={active ? 1 : 0.78}
                   />
@@ -710,7 +710,7 @@ export function IncidentGraph({
                     key={`e-td-${d.deptId}`}
                     d={bezier(COL2_X + COL2_W, activeTalukaCenterY, COL3_X, dy)}
                     fill="none"
-                    stroke={active ? "#cf6d39" : "#cbc1b0"}
+                    stroke={active ? "#2563eb" : "#cbd5e1"}
                     strokeWidth={active ? 2.6 : 1.5}
                   />
                 );
@@ -786,38 +786,38 @@ export function IncidentGraph({
               }
             }}
             style={{ left: `${COL1_X}px`, top: `${rootY}px`, width: `${COL1_W}px`, height: `${rootH}px` }}
-            className="absolute rounded-2xl border border-[#cf6d39]/40 bg-[#24221f] p-4 text-left text-white shadow-xl transition hover:border-[#cf6d39]"
+            className="absolute rounded-[22px] bg-[#121316] p-4 text-left text-white shadow-[0_14px_34px_rgba(18,19,22,0.22)] transition hover:shadow-[0_18px_40px_rgba(18,19,22,0.3)]"
           >
-            <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#f2aa82]">
+            <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#8fb3e8]">
               <Layers className="h-3.5 w-3.5" />
               District Hub
             </span>
             <p className="mt-1 text-base font-bold">Nanded District</p>
             <div className="mt-2.5 grid grid-cols-2 gap-1.5 text-[11px]">
-              <div className="rounded-lg bg-white/10 px-2.5 py-1.5">
-                <p className="font-mono text-sm font-bold leading-none">{districtStats.total}</p>
-                <p className="mt-0.5 text-[9px] text-white/70">Total</p>
+              <div className="rounded-xl bg-white/[0.08] px-2.5 py-1.5">
+                <p className="font-mono text-sm font-bold leading-none text-white">{districtStats.total}</p>
+                <p className="mt-0.5 text-[9px] text-white/65">Total</p>
               </div>
-              <div className="rounded-lg bg-white/10 px-2.5 py-1.5">
-                <p className="font-mono text-sm font-bold leading-none text-[#f2aa82]">
+              <div className="rounded-xl bg-white/[0.08] px-2.5 py-1.5">
+                <p className="font-mono text-sm font-bold leading-none text-[#fbbf24]">
                   {districtStats.pending}
                 </p>
-                <p className="mt-0.5 text-[9px] text-white/70">Pending</p>
+                <p className="mt-0.5 text-[9px] text-white/65">Pending</p>
               </div>
-              <div className="rounded-lg bg-white/10 px-2.5 py-1.5">
-                <p className="font-mono text-sm font-bold leading-none text-emerald-300">
+              <div className="rounded-xl bg-white/[0.08] px-2.5 py-1.5">
+                <p className="font-mono text-sm font-bold leading-none text-[#34d399]">
                   {districtStats.resolved}
                 </p>
-                <p className="mt-0.5 text-[9px] text-white/70">Resolved</p>
+                <p className="mt-0.5 text-[9px] text-white/65">Resolved</p>
               </div>
-              <div className="rounded-lg bg-white/10 px-2.5 py-1.5">
-                <p className="font-mono text-sm font-bold leading-none text-rose-300">
+              <div className="rounded-xl bg-white/[0.08] px-2.5 py-1.5">
+                <p className="font-mono text-sm font-bold leading-none text-[#fb7185]">
                   {districtStats.critical}
                 </p>
-                <p className="mt-0.5 text-[9px] text-white/70">Critical</p>
+                <p className="mt-0.5 text-[9px] text-white/65">Critical</p>
               </div>
             </div>
-            <span className="absolute -right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 rounded-full border-2 border-[#24221f] bg-[#cf6d39]" />
+            <span className="absolute -right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 rounded-full border-2 border-[#121316] bg-[#2563eb]" />
           </button>
 
           {/* Column 2 Label & Nodes: Talukas */}
@@ -825,7 +825,7 @@ export function IncidentGraph({
             <>
               <p
                 style={{ left: `${COL2_X}px`, top: "14px" }}
-                className="absolute text-[10px] font-bold uppercase tracking-wider text-[#78716c]"
+                className="absolute text-[10px] font-bold uppercase tracking-wider text-[#6e7682]"
               >
                 Talukas ({talukaNodes.length})
               </p>
@@ -849,30 +849,30 @@ export function IncidentGraph({
                     }}
                     className={`absolute rounded-xl border px-3.5 py-2 text-left transition ${
                       active
-                        ? "border-[#cf6d39] bg-white shadow-md ring-2 ring-[#cf6d39]/20"
-                        : "border-[#dcd4c6] bg-[#faf8f4] hover:border-[#b9b0a1] hover:bg-white"
+                        ? "border-[#2563eb] bg-white shadow-md ring-2 ring-[#2563eb]/15"
+                        : "border-[#dcd4c6] bg-[#f7f9fc] hover:border-[#b9b0a1] hover:bg-white"
                     }`}
                   >
                     <span
                       className={`absolute -left-1.5 top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full border border-white ${
-                        active ? "bg-[#cf6d39]" : "bg-[#c8bfb0]"
+                        active ? "bg-[#2563eb]" : "bg-slate-300"
                       }`}
                     />
                     <div className="flex items-center justify-between gap-2">
                       <span className="flex min-w-0 items-center gap-1.5">
-                        <MapPin className="h-3.5 w-3.5 shrink-0 text-[#cf6d39]" />
-                        <span className="truncate text-xs font-bold text-[#161614]">{t.taluka}</span>
+                        <MapPin className="h-3.5 w-3.5 shrink-0 text-[#5a8bd6]" />
+                        <span className="truncate text-xs font-bold text-[#14161a]">{t.taluka}</span>
                       </span>
-                      <span className="rounded-full bg-[#f0ebe2] px-2 py-0.5 font-mono text-[10px] font-bold text-[#44403c]">
+                      <span className="rounded-full bg-[#eef2f7] px-2 py-0.5 font-mono text-[10px] font-bold text-[#374151]">
                         {t.total}
                       </span>
                     </div>
-                    <p className="mt-0.5 pl-5 text-[10px] text-[#78716c]">
+                    <p className="mt-0.5 pl-5 text-[10px] text-[#6e7682]">
                       {t.open} open · {t.resolved} resolved
                     </p>
                     <span
                       className={`absolute -right-1.5 top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full border border-white ${
-                        active ? "bg-[#cf6d39]" : "bg-[#c8bfb0]"
+                        active ? "bg-[#2563eb]" : "bg-slate-300"
                       }`}
                     />
                   </button>
@@ -886,7 +886,7 @@ export function IncidentGraph({
             <>
               <p
                 style={{ left: `${COL3_X}px`, top: `${Math.max(10, deptStartY - 26)}px` }}
-                className="absolute text-[10px] font-bold uppercase tracking-wider text-[#78716c]"
+                className="absolute text-[10px] font-bold uppercase tracking-wider text-[#6e7682]"
               >
                 Departments in {selectedTaluka} ({deptNodes.length})
               </p>
@@ -909,27 +909,27 @@ export function IncidentGraph({
                     }}
                     className={`absolute rounded-xl border px-3.5 py-2.5 text-left transition ${
                       active
-                        ? "border-[#cf6d39] bg-white shadow-md ring-2 ring-[#cf6d39]/20"
-                        : "border-[#dcd4c6] bg-[#faf8f4] hover:border-[#b9b0a1] hover:bg-white"
+                        ? "border-[#2563eb] bg-white shadow-md ring-2 ring-[#2563eb]/15"
+                        : "border-[#dcd4c6] bg-[#f7f9fc] hover:border-[#b9b0a1] hover:bg-white"
                     }`}
                   >
                     <span
                       className={`absolute -left-1.5 top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full border border-white ${
-                        active ? "bg-[#cf6d39]" : "bg-[#c8bfb0]"
+                        active ? "bg-[#2563eb]" : "bg-slate-300"
                       }`}
                     />
                     <div className="flex items-center justify-between gap-2">
                       <span className="flex min-w-0 items-center gap-1.5">
-                        <Building2 className="h-3.5 w-3.5 shrink-0 text-[#cf6d39]" />
-                        <span className="truncate text-xs font-bold text-[#161614]">
+                        <Building2 className="h-3.5 w-3.5 shrink-0 text-[#5a8bd6]" />
+                        <span className="truncate text-xs font-bold text-[#14161a]">
                           {d.deptName}
                         </span>
                       </span>
-                      <span className="rounded-full bg-[#f0ebe2] px-2 py-0.5 font-mono text-[10px] font-bold text-[#44403c]">
+                      <span className="rounded-full bg-[#eef2f7] px-2 py-0.5 font-mono text-[10px] font-bold text-[#374151]">
                         {d.total}
                       </span>
                     </div>
-                    <div className="mt-1 flex flex-wrap items-center gap-2 pl-5 text-[10px] text-[#78716c]">
+                    <div className="mt-1 flex flex-wrap items-center gap-2 pl-5 text-[10px] text-[#6e7682]">
                       <span>{d.pending} pending</span>
                       <span className="text-emerald-700">{d.resolved} done</span>
                       {d.critical > 0 && (
@@ -938,7 +938,7 @@ export function IncidentGraph({
                     </div>
                     <span
                       className={`absolute -right-1.5 top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full border border-white ${
-                        active ? "bg-[#cf6d39]" : "bg-[#c8bfb0]"
+                        active ? "bg-[#2563eb]" : "bg-slate-300"
                       }`}
                     />
                   </button>
@@ -952,7 +952,7 @@ export function IncidentGraph({
             <>
               <p
                 style={{ left: `${COL4_X}px`, top: `${Math.max(10, compStartY - 26)}px` }}
-                className="absolute text-[10px] font-bold uppercase tracking-wider text-[#78716c]"
+                className="absolute text-[10px] font-bold uppercase tracking-wider text-[#6e7682]"
               >
                 Complaints ({complaintNodes.length})
               </p>
@@ -974,15 +974,15 @@ export function IncidentGraph({
                       height: `${NODE_H_C}px`,
                     }}
                     className={`absolute rounded-xl border px-3.5 py-2.5 text-left transition ${statusRing(g.status, sens)} ${
-                      isPicked ? "ring-2 ring-[#24221f]/30 shadow-md" : "hover:shadow-sm"
+                      isPicked ? "ring-2 ring-[#121316]/30 shadow-md" : "hover:shadow-sm"
                     }`}
                   >
                     <span
                       className={`absolute -left-1.5 top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full border border-white ${statusDot(g.status, sens)}`}
                     />
                     <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex min-w-0 items-center gap-1.5 font-mono text-[11px] font-bold text-[#161614]">
-                        <FileText className="h-3 w-3 shrink-0 text-[#78716c]" />
+                      <span className="inline-flex min-w-0 items-center gap-1.5 font-mono text-[11px] font-bold text-[#14161a]">
+                        <FileText className="h-3 w-3 shrink-0 text-[#6e7682]" />
                         <span className="truncate">{g.tracking_code}</span>
                       </span>
                       <span
@@ -992,11 +992,11 @@ export function IncidentGraph({
                         {statusPillMeta(g.status, sens).label}
                       </span>
                     </div>
-                    <p className="mt-1 line-clamp-2 text-xs leading-snug text-[#292524]">
+                    <p className="mt-1 line-clamp-2 text-xs leading-snug text-[#1f2937]">
                       {g.ai_summary || g.category_id}
                     </p>
-                    <div className="mt-1 flex items-center justify-between text-[10px] text-[#78716c]">
-                      <span className="font-mono text-[9px] font-medium uppercase text-[#78716c]">
+                    <div className="mt-1 flex items-center justify-between text-[10px] text-[#6e7682]">
+                      <span className="font-mono text-[9px] font-medium uppercase text-[#6e7682]">
                         {g.priority}
                       </span>
                       <span>{new Date(g.created_at).toLocaleDateString("en-IN")}</span>
@@ -1076,17 +1076,17 @@ export function IncidentGraph({
         </div>
 
         {/* Fixed Bottom-Left Smooth Zoom Controls */}
-        <div className="absolute bottom-4 left-4 z-20 flex items-center gap-1 rounded-full border border-[#d6cfc2] bg-white/95 p-1 shadow-sm">
+        <div className="absolute bottom-4 left-4 z-20 flex items-center gap-1 rounded-full border border-[#e2e8f0] bg-white/95 p-1 shadow-sm">
           <button
             suppressHydrationWarning
             type="button"
             onClick={() => zoomAt(zoomRef.current - 0.08)}
             aria-label="Zoom out"
-            className="flex h-7 w-7 items-center justify-center rounded-full text-[#44403c] hover:bg-[#f3efe8]"
+            className="flex h-7 w-7 items-center justify-center rounded-full text-[#374151] hover:bg-[#f4f6f9]"
           >
             <Minus className="h-3.5 w-3.5" />
           </button>
-          <span className="min-w-[44px] text-center font-mono text-[11px] font-semibold text-[#292524]">
+          <span className="min-w-[44px] text-center font-mono text-[11px] font-semibold text-[#1f2937]">
             {Math.round(zoom * 100)}%
           </span>
           <button
@@ -1094,7 +1094,7 @@ export function IncidentGraph({
             type="button"
             onClick={() => zoomAt(zoomRef.current + 0.08)}
             aria-label="Zoom in"
-            className="flex h-7 w-7 items-center justify-center rounded-full text-[#44403c] hover:bg-[#f3efe8]"
+            className="flex h-7 w-7 items-center justify-center rounded-full text-[#374151] hover:bg-[#f4f6f9]"
           >
             <Plus className="h-3.5 w-3.5" />
           </button>
@@ -1103,7 +1103,7 @@ export function IncidentGraph({
             type="button"
             onClick={handleFit}
             title="Fit to screen"
-            className="flex h-7 w-7 items-center justify-center rounded-full text-[#44403c] hover:bg-[#f3efe8]"
+            className="flex h-7 w-7 items-center justify-center rounded-full text-[#374151] hover:bg-[#f4f6f9]"
           >
             <Maximize2 className="h-3.5 w-3.5" />
           </button>
@@ -1112,7 +1112,7 @@ export function IncidentGraph({
             type="button"
             onClick={handleReset}
             title="Reset view"
-            className="flex h-7 w-7 items-center justify-center rounded-full text-[#44403c] hover:bg-[#f3efe8]"
+            className="flex h-7 w-7 items-center justify-center rounded-full text-[#374151] hover:bg-[#f4f6f9]"
           >
             <RotateCcw className="h-3.5 w-3.5" />
           </button>
@@ -1132,7 +1132,7 @@ export function IncidentGraph({
                   <p className="text-[10px] font-bold uppercase tracking-wider text-amber-800">
                     Linked Duplicate Cluster
                   </p>
-                  <h3 className="mt-0.5 text-sm font-bold text-[#161614]">
+                  <h3 className="mt-0.5 text-sm font-bold text-[#14161a]">
                     {grp.items.length} Complaints in {grp.taluka}
                   </h3>
                 </div>
@@ -1141,13 +1141,13 @@ export function IncidentGraph({
                   type="button"
                   onClick={() => setSelectedDuplicateKey(null)}
                   aria-label="Close"
-                  className="rounded-lg p-1 text-[#78716c] hover:bg-white hover:text-[#161614]"
+                  className="rounded-lg p-1 text-[#6e7682] hover:bg-white hover:text-[#14161a]"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
               <div className="flex-1 space-y-2.5 overflow-y-auto overflow-x-hidden p-4 text-xs">
-                <p className="text-[11px] text-[#57534e]">
+                <p className="text-[11px] text-[#5f6773]">
                   These complaints share the same taluka, department, and category ({grp.categoryId}). Click any ticket to inspect its full details.
                 </p>
                 {grp.items.map((item) => (
@@ -1159,10 +1159,10 @@ export function IncidentGraph({
                       setSelectedDuplicateKey(null);
                       setSelectedComplaint(item);
                     }}
-                    className="w-full rounded-xl border border-[#e5ded2] bg-[#faf8f4] p-3 text-left transition hover:border-[#cf6d39] hover:bg-white"
+                    className="w-full rounded-xl border border-[#edf1f7] bg-[#f7f9fc] p-3 text-left transition hover:border-[#5a8bd6] hover:bg-white"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[11px] font-bold text-[#161614]">
+                      <span className="font-mono text-[11px] font-bold text-[#14161a]">
                         {item.tracking_code}
                       </span>
                       <span
@@ -1172,10 +1172,10 @@ export function IncidentGraph({
                         {statusPillMeta(item.status, Boolean(item.sensitive)).label}
                       </span>
                     </div>
-                    <p className="mt-1 line-clamp-2 text-[11px] leading-snug text-[#292524]">
+                    <p className="mt-1 line-clamp-2 text-[11px] leading-snug text-[#1f2937]">
                       {item.ai_summary || item.status}
                     </p>
-                    <p className="mt-1 font-mono text-[10px] text-[#78716c]">
+                    <p className="mt-1 font-mono text-[10px] text-[#6e7682]">
                       {item.priority} · {new Date(item.created_at).toLocaleDateString("en-IN")}
                     </p>
                   </button>
@@ -1189,14 +1189,14 @@ export function IncidentGraph({
         {selectedComplaint && (
           <aside
             onWheel={(e) => e.stopPropagation()}
-            className="absolute inset-y-3 right-4 z-30 flex w-[380px] max-w-[92%] flex-col overflow-hidden rounded-2xl border border-[#dfd7c8] bg-white shadow-2xl"
+            className="absolute inset-y-3 right-4 z-30 flex w-[380px] max-w-[92%] flex-col overflow-hidden rounded-2xl border border-[#e3e8f0] bg-white shadow-2xl"
           >
-            <div className="flex shrink-0 items-start justify-between gap-2 border-b border-[#eee8dc] p-5 pb-3.5">
+            <div className="flex shrink-0 items-start justify-between gap-2 border-b border-[#edf1f7] p-5 pb-3.5">
               <div>
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-[#78716c]">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-[#6e7682]">
                   Complaint Details
                 </p>
-                <h3 className="mt-0.5 font-mono text-sm font-bold text-[#161614]">
+                <h3 className="mt-0.5 font-mono text-sm font-bold text-[#14161a]">
                   {selectedComplaint.tracking_code}
                 </h3>
               </div>
@@ -1205,7 +1205,7 @@ export function IncidentGraph({
                 type="button"
                 onClick={() => setSelectedComplaint(null)}
                 aria-label="Close"
-                className="rounded-lg p-1 text-[#78716c] hover:bg-[#f3efe8] hover:text-[#161614]"
+                className="rounded-lg p-1 text-[#6e7682] hover:bg-[#f4f6f9] hover:text-[#14161a]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1234,39 +1234,39 @@ export function IncidentGraph({
                 complaintText={detailQ.data?.complaint_text}
               />
 
-              <dl className="space-y-2 border-t border-[#eee8dc] pt-3">
+              <dl className="space-y-2 border-t border-[#edf1f7] pt-3">
                 <div className="flex justify-between gap-2">
-                  <dt className="shrink-0 text-[#78716c]">Reported By</dt>
-                  <dd className="break-words text-right font-semibold text-[#161614]">
+                  <dt className="shrink-0 text-[#6e7682]">Reported By</dt>
+                  <dd className="break-words text-right font-semibold text-[#14161a]">
                     {detailQ.data?.grievance?.citizen_display_name ||
                       selectedComplaint.citizen_display_name ||
                       "Citizen"}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <dt className="shrink-0 text-[#78716c]">Taluka</dt>
-                  <dd className="break-words text-right font-semibold text-[#161614]">
+                  <dt className="shrink-0 text-[#6e7682]">Taluka</dt>
+                  <dd className="break-words text-right font-semibold text-[#14161a]">
                     {selectedComplaint.broad_location_taluka}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <dt className="shrink-0 text-[#78716c]">Department</dt>
-                  <dd className="break-words text-right font-semibold text-[#161614]">
+                  <dt className="shrink-0 text-[#6e7682]">Department</dt>
+                  <dd className="break-words text-right font-semibold text-[#14161a]">
                     {deptNameMap.get(selectedComplaint.department_id) ||
                       selectedComplaint.department_id}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <dt className="shrink-0 text-[#78716c]">Assigned To</dt>
-                  <dd className="break-words text-right font-semibold text-[#161614]">
+                  <dt className="shrink-0 text-[#6e7682]">Assigned To</dt>
+                  <dd className="break-words text-right font-semibold text-[#14161a]">
                     {detailQ.data?.grievance.assigned_to_label ||
                       selectedComplaint.assigned_to_label ||
                       "Department queue"}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <dt className="shrink-0 text-[#78716c]">Due Date</dt>
-                  <dd className="font-mono font-semibold text-[#161614]">
+                  <dt className="shrink-0 text-[#6e7682]">Due Date</dt>
+                  <dd className="font-mono font-semibold text-[#14161a]">
                     {new Date(selectedComplaint.due_at).toLocaleDateString("en-IN", {
                       day: "numeric",
                       month: "short",
@@ -1276,24 +1276,24 @@ export function IncidentGraph({
                 </div>
               </dl>
 
-              <div className="border-t border-[#eee8dc] pt-3">
-                <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-[#78716c]">
+              <div className="border-t border-[#edf1f7] pt-3">
+                <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-[#6e7682]">
                   Activity History
                 </p>
                 {detailQ.isLoading && (
-                  <div className="h-16 animate-pulse rounded-lg bg-[#f3efe8]" />
+                  <div className="h-16 animate-pulse rounded-lg bg-[#f4f6f9]" />
                 )}
                 {detailQ.data && detailQ.data.audit_logs.length > 0 && (
                   <div className="space-y-2">
                     {detailQ.data.audit_logs.slice(0, 6).map((a) => (
                       <div key={a.id} className="overflow-hidden rounded-lg bg-[#f7f3ec] p-2.5">
-                        <div className="flex items-center justify-between gap-2 font-semibold text-[#161614]">
+                        <div className="flex items-center justify-between gap-2 font-semibold text-[#14161a]">
                           <span className="min-w-0 truncate">{formatTimelineTitle(a.action_type)}</span>
-                          <span className="shrink-0 text-[10px] font-medium text-[#78716c]">
+                          <span className="shrink-0 text-[10px] font-medium text-[#6e7682]">
                             {formatTimelineActor(a.actor)}
                           </span>
                         </div>
-                        <p className="mt-1 whitespace-normal [overflow-wrap:anywhere] text-[11px] leading-relaxed text-[#57534e]">
+                        <p className="mt-1 whitespace-normal [overflow-wrap:anywhere] text-[11px] leading-relaxed text-[#5f6773]">
                           {formatReasoningSummary(a.reasoning_summary)}
                         </p>
                       </div>
@@ -1303,10 +1303,10 @@ export function IncidentGraph({
               </div>
             </div>
 
-            <div className="shrink-0 border-t border-[#eee8dc] p-4">
+            <div className="shrink-0 border-t border-[#edf1f7] p-4">
               <Link
                 href={`/officer/grievances/${selectedComplaint.id}`}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#24221f] py-2.5 text-xs font-semibold text-white transition hover:bg-[#cf6d39]"
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#121316] py-2.5 text-xs font-semibold text-white transition hover:bg-[#5a8bd6]"
               >
                 Open Full Complaint Page <ArrowRight className="h-3.5 w-3.5" />
               </Link>

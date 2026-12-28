@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -138,15 +138,15 @@ export function AiCaseSummaryCard({
       className={
         large
           ? "mt-5"
-          : "space-y-3 rounded-xl border border-[#ece5d8] bg-[#faf8f4] p-4"
+          : "space-y-3 rounded-xl border border-[#edf1f7] bg-[#f7f9fc] p-4"
       }
     >
       {/* Top Category / Department & Problem Title */}
       {(headerTitle || metaLine) && (
-        <div className={large ? "mb-4 border-b border-[#e8e1d5] pb-4" : "border-b border-[#e8e1d5] pb-2.5"}>
+        <div className={large ? "mb-4 border-b border-[#edf1f7] pb-4" : "border-b border-[#edf1f7] pb-2.5"}>
           {metaLine && (
             <p
-              className={`font-semibold text-[#78716c] ${
+              className={`font-semibold text-[#6e7682] ${
                 large ? "text-xs" : "text-[11px]"
               }`}
             >
@@ -157,8 +157,8 @@ export function AiCaseSummaryCard({
             <h2
               className={
                 large
-                  ? "mt-1 text-2xl font-bold leading-snug tracking-tight text-[#161614] sm:text-[26px]"
-                  : "mt-0.5 text-base font-bold leading-snug text-[#161614]"
+                  ? "mt-1 text-2xl font-bold leading-snug tracking-tight text-[#14161a] sm:text-[26px]"
+                  : "mt-0.5 text-base font-bold leading-snug text-[#14161a]"
               }
             >
               {headerTitle}
@@ -170,7 +170,7 @@ export function AiCaseSummaryCard({
       {/* AI Case Summary header + Language Switcher + Refresh */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p
-          className={`inline-flex items-center gap-1.5 font-bold uppercase tracking-wider text-[#b95c2b] ${
+          className={`inline-flex items-center gap-1.5 font-bold uppercase tracking-wider text-[#4273be] ${
             large ? "text-[11px]" : "text-[10px]"
           }`}
         >
@@ -180,18 +180,18 @@ export function AiCaseSummaryCard({
 
         <div className="flex flex-wrap items-center gap-1.5">
           {submittedDateLabel && (
-            <span className="mr-0.5 font-mono text-[10px] text-[#78716c]">
+            <span className="mr-0.5 font-mono text-[10px] text-[#6e7682]">
               {submittedDateLabel}
             </span>
           )}
 
           {/* Language Pills: EN / हिंदी / मराठी */}
           <div
-            className="inline-flex items-center gap-0.5 rounded-full border border-[#dfd7c8] bg-white p-0.5"
+            className="inline-flex items-center gap-0.5 rounded-full border border-[#e3e8f0] bg-white p-0.5"
             role="group"
             aria-label="Summary language"
           >
-            <Globe className="ml-1.5 mr-0.5 h-2.5 w-2.5 text-[#8e887f]" />
+            <Globe className="ml-1.5 mr-0.5 h-2.5 w-2.5 text-[#8b93a1]" />
             {LANG_OPTIONS.map((opt) => {
               const active = lang === opt.code;
               return (
@@ -202,8 +202,8 @@ export function AiCaseSummaryCard({
                   onClick={() => handleLangChange(opt.code)}
                   className={`rounded-full px-2 py-0.5 text-[10px] font-semibold transition ${
                     active
-                      ? "bg-[#24221f] text-white"
-                      : "text-[#57534e] hover:bg-[#f3efe8] hover:text-[#161614]"
+                      ? "bg-[#121316] text-white"
+                      : "text-[#5f6773] hover:bg-[#f4f6f9] hover:text-[#14161a]"
                   }`}
                 >
                   {opt.label}
@@ -221,7 +221,7 @@ export function AiCaseSummaryCard({
               genMut.mutate({ force: true, targetLang: lang });
             }}
             title="Regenerate AI summary"
-            className="inline-flex items-center gap-1 rounded-full border border-[#dfd7c8] bg-white px-2.5 py-0.5 text-[10px] font-semibold text-[#57534e] transition hover:border-[#cf6d39] hover:text-[#b95c2b] disabled:opacity-50"
+            className="inline-flex items-center gap-1 rounded-full border border-[#e3e8f0] bg-white px-2.5 py-0.5 text-[10px] font-semibold text-[#5f6773] transition hover:border-[#5a8bd6] hover:text-[#4273be] disabled:opacity-50"
           >
             <RefreshCw className={`h-2.5 w-2.5 ${genMut.isPending ? "animate-spin" : ""}`} />
             {genMut.isPending ? "…" : "Refresh"}
@@ -231,16 +231,16 @@ export function AiCaseSummaryCard({
 
       {genMut.isPending && !summaryText ? (
         <div className="mt-2.5 space-y-2">
-          <div className="h-4 w-full animate-pulse rounded bg-[#e8e1d5]" />
-          <div className="h-4 w-11/12 animate-pulse rounded bg-[#e8e1d5]" />
-          <div className="h-4 w-3/4 animate-pulse rounded bg-[#e8e1d5]" />
+          <div className="h-4 w-full animate-pulse rounded bg-[#edf1f7]" />
+          <div className="h-4 w-11/12 animate-pulse rounded bg-[#edf1f7]" />
+          <div className="h-4 w-3/4 animate-pulse rounded bg-[#edf1f7]" />
         </div>
       ) : large ? (
-        <p className="mt-2 text-[16px] font-medium leading-relaxed text-[#292524] sm:text-[17px]">
+        <p className="mt-2 text-[16px] font-medium leading-relaxed text-[#1f2937] sm:text-[17px]">
           {displaySummary}
         </p>
       ) : (
-        <p className="break-words text-[13.5px] font-medium leading-relaxed text-[#292524]">
+        <p className="break-words text-[13.5px] font-medium leading-relaxed text-[#1f2937]">
           {displaySummary}
         </p>
       )}
@@ -253,23 +253,23 @@ export function AiCaseSummaryCard({
       )}
 
       {hasDistinctOriginal && (
-        <div className={large ? "mt-4 border-t border-[#e8e1d5] pt-3.5" : "border-t border-[#e8e1d5] pt-2.5"}>
+        <div className={large ? "mt-4 border-t border-[#edf1f7] pt-3.5" : "border-t border-[#edf1f7] pt-2.5"}>
           <button
             suppressHydrationWarning
             type="button"
             onClick={() => setShowOriginal((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#d6cfc2] bg-white px-3 py-1 text-[11px] font-semibold text-[#44403c] transition hover:border-[#cf6d39] hover:text-[#b95c2b]"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#e2e8f0] bg-white px-3 py-1 text-[11px] font-semibold text-[#374151] transition hover:border-[#5a8bd6] hover:text-[#4273be]"
           >
             {showOriginal
               ? "Hide original citizen message"
               : "View original citizen message"}
           </button>
           {showOriginal && (
-            <div className="mt-2.5 rounded-lg border border-[#e5ded2] bg-white p-3.5">
-              <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-[#78716c]">
+            <div className="mt-2.5 rounded-lg border border-[#edf1f7] bg-white p-3.5">
+              <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-[#6e7682]">
                 Original Citizen Message
               </p>
-              <p className="whitespace-pre-line break-words text-xs leading-relaxed text-[#44403c]">
+              <p className="whitespace-pre-line break-words text-xs leading-relaxed text-[#374151]">
                 {rawText}
               </p>
             </div>
