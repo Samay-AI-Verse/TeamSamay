@@ -127,6 +127,29 @@ export function AdminShell({
   });
   const unreadCount = (notifsQ.data || []).filter((n) => !n.is_read).length;
 
+  /* ── Sidebar smooth cross-route expand/collapse hooks (must stay above early returns) ── */
+  const isExpandedSidebar = Boolean(sidebarExtension);
+  const [renderedExpanded, setRenderedExpanded] = useState<boolean>(lastSidebarExpandedState);
+  const [cachedExtension, setCachedExtension] = useState<React.ReactNode>(sidebarExtension ?? null);
+
+  useEffect(() => {
+    if (sidebarExtension) {
+      setCachedExtension(sidebarExtension);
+    }
+    const raf = requestAnimationFrame(() => {
+      setRenderedExpanded(isExpandedSidebar);
+      lastSidebarExpandedState = isExpandedSidebar;
+    });
+    if (!isExpandedSidebar) {
+      const t = setTimeout(() => setCachedExtension(null), 420);
+      return () => {
+        cancelAnimationFrame(raf);
+        clearTimeout(t);
+      };
+    }
+    return () => cancelAnimationFrame(raf);
+  }, [isExpandedSidebar, sidebarExtension]);
+
   /* ── Guards ── */
   if (loading) {
     return (
@@ -188,28 +211,6 @@ export function AdminShell({
     `Officer${user.department_id ? ` · ${user.department_id}` : ""}`;
 
   /* ── Sidebar renderer (unified #121316 obsidian rail + smooth cross-route expand/collapse) ── */
-  const isExpandedSidebar = Boolean(sidebarExtension);
-  const [renderedExpanded, setRenderedExpanded] = useState<boolean>(lastSidebarExpandedState);
-  const [cachedExtension, setCachedExtension] = useState<React.ReactNode>(sidebarExtension ?? null);
-
-  useEffect(() => {
-    if (sidebarExtension) {
-      setCachedExtension(sidebarExtension);
-    }
-    const raf = requestAnimationFrame(() => {
-      setRenderedExpanded(isExpandedSidebar);
-      lastSidebarExpandedState = isExpandedSidebar;
-    });
-    if (!isExpandedSidebar) {
-      const t = setTimeout(() => setCachedExtension(null), 420);
-      return () => {
-        cancelAnimationFrame(raf);
-        clearTimeout(t);
-      };
-    }
-    return () => cancelAnimationFrame(raf);
-  }, [isExpandedSidebar, sidebarExtension]);
-
   const panelContent = sidebarExtension ?? cachedExtension;
   const renderSidebar = (isMobile = false) => (
     <div
