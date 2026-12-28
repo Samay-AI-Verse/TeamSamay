@@ -395,15 +395,20 @@ export const api = {
   listGrievances: (params?: URLSearchParams) =>
     apiFetch<GrievanceSummaryItem[]>(`/grievances${params ? `?${params.toString()}` : ""}`),
   getGrievance: (id: string) => apiFetch<GrievanceDetailResponse>(`/grievances/${id}`),
-  generateSummary: (id: string, force = false) =>
-    apiFetch<{
+  generateSummary: (id: string, force = false, lang: "en" | "hi" | "mr" = "en") => {
+    const qs = new URLSearchParams();
+    if (force) qs.set("force", "true");
+    if (lang !== "en") qs.set("lang", lang);
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    return apiFetch<{
       grievance_id: string;
       ai_summary: string;
       model_used: string;
       cached: boolean;
-    }>(`/grievances/${id}/generate-summary${force ? "?force=true" : ""}`, {
+    }>(`/grievances/${id}/generate-summary${suffix}`, {
       method: "POST",
-    }),
+    });
+  },
   trackPublic: (trackingCode: string) =>
     apiFetch<PublicTrackResponse>(`/grievances/track/${encodeURIComponent(trackingCode)}`),
   updateStatus: (id: string, body: { new_status: string; resolution_text?: string; notes?: string }) =>

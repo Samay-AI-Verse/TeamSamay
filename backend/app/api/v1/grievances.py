@@ -260,6 +260,7 @@ def get_detail(
 async def generate_summary(
     grievance_id: uuid.UUID,
     force: bool = Query(default=False),
+    lang: str = Query(default="en", pattern="^(en|hi|mr)$"),
     db: Session = Depends(get_db),
     actor: AuthenticatedUser = Depends(require_roles("DEPARTMENT", "OFFICER", "ADMIN")),
     settings: BackendSettings = Depends(get_settings),
@@ -271,6 +272,7 @@ async def generate_summary(
         actor,
         settings,
         force,
+        lang,
     )
 
 

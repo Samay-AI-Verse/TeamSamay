@@ -2,10 +2,19 @@
 
 import React, { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { RefreshCw, Sparkles } from "lucide-react";
+import { Globe, RefreshCw, Sparkles } from "lucide-react";
 import { api } from "@/lib/api";
 
-// Track auto-generation attempts per session so reopening a ticket never spams the backend
+type SummaryLang = "en" | "hi" | "mr";
+
+const LANG_OPTIONS: Array<{ code: SummaryLang; label: string }> = [
+  { code: "en", label: "EN" },
+  { code: "hi", label: "हिंदी" },
+  { code: "mr", label: "मराठी" },
+];
+
+// Session cache per `${grievanceId}:${lang}` so toggling languages or reopening a ticket is instant
+const sessionSummaryCache = new Map<string, string>();
 const autoAttemptedIds = new Set<string>();
 
 function isDetailedSummary(text: string | null | undefined): boolean {
@@ -37,44 +46,81 @@ export function AiCaseSummaryCard({
   large?: boolean;
 }) {
   const qc = useQueryClient();
-  const [summaryText, setSummaryText] = useState<string>(() => (initialSummary || "").trim());
+  const [lang, setLang] = useState<SummaryLang>("en");
+  const [summaryText, setSummaryText] = useState<string>(() => {
+    const cached = sessionSummaryCache.get(`${grievanceId}:en`);
+    return cached || (initialSummary || "").trim();
+  });
   const [showOriginal, setShowOriginal] = useState(false);
 
-  // Sync state when switching to a different grievance
+  // Sync state when switching grievance or language
   useEffect(() => {
-    setSummaryText((initialSummary || "").trim());
+    const cached = sessionSummaryCache.get(`${grievanceId}:${lang}`);
+    if (cached) {
+      setSummaryText(cached);
+    } else if (lang === "en") {
+      setSummaryText((initialSummary || "").trim());
+    } else {
+      setSummaryText("");
+    }
     setShowOriginal(false);
-  }, [grievanceId, initialSummary]);
+  }, [grievanceId, lang, initialSummary]);
 
   const genMut = useMutation({
-    mutationFn: (force: boolean) => api.generateSummary(grievanceId, force),
-    onSuccess: (res) => {
+    mutationFn: ({ force, targetLang }: { force: boolean; targetLang: SummaryLang }) =>
+      api.generateSummary(grievanceId, force, targetLang),
+    onSuccess: (res, vars) => {
       if (res?.ai_summary) {
         const next = res.ai_summary.trim();
-        setSummaryText(next);
-        qc.invalidateQueries({ queryKey: ["grievances-list"] });
-        qc.invalidateQueries({ queryKey: ["complaint-drawer-detail", grievanceId] });
-        qc.invalidateQueries({ queryKey: ["officer-detail", grievanceId] });
-        qc.invalidateQueries({ queryKey: ["graph-complaint-detail", grievanceId] });
+        sessionSummaryCache.set(`${grievanceId}:${vars.targetLang}`, next);
+        if (vars.targetLang === lang) {
+          setSummaryText(next);
+        }
+        if (vars.targetLang === "en") {
+          qc.invalidateQueries({ queryKey: ["grievances-list"] });
+          qc.invalidateQueries({ queryKey: ["complaint-drawer-detail", grievanceId] });
+          qc.invalidateQueries({ queryKey: ["officer-detail", grievanceId] });
+          qc.invalidateQueries({ queryKey: ["graph-complaint-detail", grievanceId] });
+        }
       }
     },
   });
 
-  // Automatically upgrade short/title-only summaries into a rich 3-4 line executive summary ONCE per ticket
+  // Automatically upgrade short/title-only English summaries once per ticket
   useEffect(() => {
-    if (!grievanceId) return;
-    if (isDetailedSummary(initialSummary) || isDetailedSummary(summaryText)) return;
+    if (!grievanceId || lang !== "en") return;
+    if (sessionSummaryCache.has(`${grievanceId}:en`)) return;
+    if (isDetailedSummary(initialSummary)) {
+      sessionSummaryCache.set(`${grievanceId}:en`, (initialSummary || "").trim());
+      return;
+    }
     if (autoAttemptedIds.has(grievanceId)) return;
     if (genMut.isPending) return;
     autoAttemptedIds.add(grievanceId);
-    genMut.mutate(false);
+    genMut.mutate({ force: false, targetLang: "en" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [grievanceId]);
+  }, [grievanceId, lang]);
+
+  const handleLangChange = (nextLang: SummaryLang) => {
+    if (nextLang === lang) return;
+    setLang(nextLang);
+    const cached = sessionSummaryCache.get(`${grievanceId}:${nextLang}`);
+    if (cached) {
+      setSummaryText(cached);
+      return;
+    }
+    if (nextLang === "en" && isDetailedSummary(initialSummary)) {
+      const enVal = (initialSummary || "").trim();
+      sessionSummaryCache.set(`${grievanceId}:en`, enVal);
+      setSummaryText(enVal);
+      return;
+    }
+    genMut.mutate({ force: false, targetLang: nextLang });
+  };
 
   const displaySummary =
     summaryText ||
-    (normalizedTextEn || "").trim() ||
-    (complaintText || "").trim() ||
+    (lang === "en" ? (normalizedTextEn || "").trim() || (complaintText || "").trim() : "") ||
     "Summary unavailable.";
 
   const rawText = (complaintText || "").trim();
@@ -121,6 +167,7 @@ export function AiCaseSummaryCard({
         </div>
       )}
 
+      {/* AI Case Summary header + Language Switcher + Refresh */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p
           className={`inline-flex items-center gap-1.5 font-bold uppercase tracking-wider text-[#b95c2b] ${
@@ -130,28 +177,59 @@ export function AiCaseSummaryCard({
           <Sparkles className={large ? "h-3.5 w-3.5" : "h-3 w-3"} />
           AI Case Summary
         </p>
-        <div className="flex items-center gap-2">
+
+        <div className="flex flex-wrap items-center gap-1.5">
           {submittedDateLabel && (
-            <span className="font-mono text-[10px] text-[#78716c]">{submittedDateLabel}</span>
+            <span className="mr-0.5 font-mono text-[10px] text-[#78716c]">
+              {submittedDateLabel}
+            </span>
           )}
+
+          {/* Language Pills: EN / हिंदी / मराठी */}
+          <div
+            className="inline-flex items-center gap-0.5 rounded-full border border-[#dfd7c8] bg-white p-0.5"
+            role="group"
+            aria-label="Summary language"
+          >
+            <Globe className="ml-1.5 mr-0.5 h-2.5 w-2.5 text-[#8e887f]" />
+            {LANG_OPTIONS.map((opt) => {
+              const active = lang === opt.code;
+              return (
+                <button
+                  key={opt.code}
+                  suppressHydrationWarning
+                  type="button"
+                  onClick={() => handleLangChange(opt.code)}
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-semibold transition ${
+                    active
+                      ? "bg-[#24221f] text-white"
+                      : "text-[#57534e] hover:bg-[#f3efe8] hover:text-[#161614]"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+
           <button
             suppressHydrationWarning
             type="button"
             disabled={genMut.isPending}
             onClick={() => {
               autoAttemptedIds.add(grievanceId);
-              genMut.mutate(true);
+              genMut.mutate({ force: true, targetLang: lang });
             }}
             title="Regenerate AI summary"
             className="inline-flex items-center gap-1 rounded-full border border-[#dfd7c8] bg-white px-2.5 py-0.5 text-[10px] font-semibold text-[#57534e] transition hover:border-[#cf6d39] hover:text-[#b95c2b] disabled:opacity-50"
           >
             <RefreshCw className={`h-2.5 w-2.5 ${genMut.isPending ? "animate-spin" : ""}`} />
-            {genMut.isPending ? "Summarizing…" : "Refresh"}
+            {genMut.isPending ? "…" : "Refresh"}
           </button>
         </div>
       </div>
 
-      {genMut.isPending && !isDetailedSummary(summaryText) ? (
+      {genMut.isPending && !summaryText ? (
         <div className="mt-2.5 space-y-2">
           <div className="h-4 w-full animate-pulse rounded bg-[#e8e1d5]" />
           <div className="h-4 w-11/12 animate-pulse rounded bg-[#e8e1d5]" />

@@ -1595,16 +1595,26 @@ def generate_grievance_ai_summary(
     actor: AuthenticatedUser,
     settings: BackendSettings,
     force: bool = False,
+    lang: str = "en",
 ) -> GenerateSummaryResponse:
-    """Generate and persist a rich 3-4 sentence executive AI summary for a grievance."""
+    """Generate and persist a rich 3-4 sentence executive AI summary for a grievance.
+
+    English (``en``) summaries are persisted to ``grv.ai_summary`` for reuse.
+    Hindi (``hi``) and Marathi (``mr``) summaries are returned dynamically without
+    overwriting the English record.
+    """
     grv = session.get(Grievance, grievance_id)
     if grv is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Grievance not found.")
     _assert_can_view_grievance(grv, actor)
 
+    lang_code = (lang or "en").strip().lower()
+    if lang_code not in {"en", "hi", "mr"}:
+        lang_code = "en"
+
     existing = (grv.ai_summary or "").strip()
     is_already_detailed = len(existing) >= 120 and (". " in existing or existing.endswith("."))
-    if not force and is_already_detailed:
+    if lang_code == "en" and not force and is_already_detailed:
         return GenerateSummaryResponse(
             grievance_id=grv.id,
             ai_summary=existing,
@@ -1626,12 +1636,14 @@ def generate_grievance_ai_summary(
         priority=grv.priority or "MEDIUM",
         status=grv.status or "",
         identity_hiding=bool(grv.identity_hiding),
+        language=lang_code,
     )
 
-    grv.ai_summary = summary
-    session.add(grv)
-    session.commit()
-    session.refresh(grv)
+    if lang_code == "en":
+        grv.ai_summary = summary
+        session.add(grv)
+        session.commit()
+        session.refresh(grv)
     return GenerateSummaryResponse(
         grievance_id=grv.id,
         ai_summary=summary,

@@ -45,6 +45,41 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/citizen",           label: "Citizen Workspace", icon: MessageSquarePlus, citizenWorkspaceOnly: true },
 ];
 
+function LokSetuLogo() {
+  return (
+    <svg
+      viewBox="0 0 32 32"
+      fill="none"
+      className="h-5 w-5"
+      aria-hidden="true"
+    >
+      {/* Rising saffron sun / civic pulse */}
+      <circle cx="16" cy="9.5" r="3" fill="#fff7ed" />
+      {/* Bridge arch connecting citizens & administration */}
+      <path
+        d="M5 23C6.8 16.5 11 13.5 16 13.5C21 13.5 25.2 16.5 27 23"
+        stroke="#fff7ed"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+      />
+      {/* Deck baseline */}
+      <path
+        d="M4 23H28"
+        stroke="#fed7aa"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+      {/* Pillars */}
+      <path
+        d="M11 23V16.8M16 23V14.2M21 23V16.8"
+        stroke="#fed7aa"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
 function getInitials(name: string): string {
   return (
     name.split(/\s+/).filter(Boolean).slice(0, 2)
@@ -182,28 +217,28 @@ export function AdminShell({
         isMobile ? "flex-col" : "overflow-hidden rounded-[22px] shadow-[0_14px_34px_-16px_rgba(28,25,23,0.45)]"
       }`}
     >
-      {/* Primary Nav Rail (collapses to sleek icon rail when sidebarExtension is open on desktop) */}
+      {/* Primary Nav Rail (collapses smoothly to sleek icon rail when sidebarExtension is open on desktop) */}
       <div
-        className={`flex h-full shrink-0 flex-col ${
-          !isMobile && isExpandedSidebar ? "w-[64px] items-center border-r border-white/[0.07]" : "w-full"
+        className={`flex h-full shrink-0 flex-col transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          !isMobile && isExpandedSidebar ? "w-[64px] items-center border-r border-white/[0.07]" : "w-[232px]"
         }`}
       >
         {/* Brand Row */}
         <div
-          className={`flex items-center pb-4 pt-5 ${
+          className={`flex items-center pb-4 pt-5 transition-all duration-300 ${
             !isMobile && isExpandedSidebar ? "justify-center px-2" : "justify-between px-4"
           }`}
         >
           <div className="flex min-w-0 items-center gap-2.5">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#cf6d39] text-white">
-              <ShieldCheck className="h-4 w-4" />
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#e07b42] to-[#b85020] text-white shadow-[0_6px_16px_-6px_rgba(207,109,57,0.75)] ring-1 ring-white/15">
+              <LokSetuLogo />
             </span>
             {(!isExpandedSidebar || isMobile) && (
               <div className="min-w-0 leading-tight">
-                <span className="block truncate text-[14px] font-bold tracking-[0.05em] text-white uppercase">
-                  SETU
+                <span className="block truncate text-[14px] font-extrabold tracking-[0.09em] text-white uppercase">
+                  LOKSETU
                 </span>
-                <span className="block truncate text-[10px] font-medium uppercase tracking-wider text-[#9c958c]">
+                <span className="block truncate text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[#b8afa2]">
                   {sidebarSub}
                 </span>
               </div>
@@ -363,10 +398,18 @@ export function AdminShell({
         </div>
       </div>
 
-      {/* Expanded Inner Panel (Departments list lives INSIDE the same single dark sidebar!) */}
-      {!isMobile && sidebarExtension && (
-        <div className="flex h-full w-[264px] shrink-0 flex-col overflow-hidden bg-[#1d1c19]">
-          {sidebarExtension}
+      {/* Expanded Inner Panel (Departments list lives INSIDE the same single dark sidebar with smooth transition!) */}
+      {!isMobile && (
+        <div
+          className={`flex h-full shrink-0 flex-col overflow-hidden bg-[#1d1c19] transition-[width,opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            sidebarExtension
+              ? "w-[264px] translate-x-0 opacity-100"
+              : "pointer-events-none w-0 -translate-x-2 opacity-0"
+          }`}
+        >
+          <div className="flex h-full w-[264px] flex-col overflow-hidden">
+            {sidebarExtension}
+          </div>
         </div>
       )}
     </div>
@@ -374,8 +417,12 @@ export function AdminShell({
 
   return (
     <div className="flex h-dvh w-full gap-3 overflow-hidden bg-[#f3efe8] p-3">
-      {/* ── Desktop Sidebar (single unified dark rounded card — expands smoothly when sidebarExtension is provided) ── */}
-      <aside className={`hidden shrink-0 lg:block ${isExpandedSidebar ? "w-[328px]" : "w-[232px]"}`}>
+      {/* ── Desktop Sidebar (single unified dark rounded card — smoothly expands when sidebarExtension is provided) ── */}
+      <aside
+        className={`hidden shrink-0 transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] lg:block ${
+          isExpandedSidebar ? "w-[328px]" : "w-[232px]"
+        }`}
+      >
         {renderSidebar(false)}
       </aside>
 

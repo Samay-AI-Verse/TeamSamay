@@ -16,6 +16,12 @@ _GREETING_NOISE_RE = re.compile(
     re.IGNORECASE,
 )
 
+_LANG_INSTRUCTIONS: dict[str, tuple[str, str]] = {
+    "en": ("English", "crisp, formal English"),
+    "hi": ("Hindi", "clear, formal Hindi in Devanagari script (हिंदी)"),
+    "mr": ("Marathi", "clear, formal Marathi in Devanagari script (मराठी)"),
+}
+
 
 def _clean_text_for_summary(raw: str) -> str:
     txt = (raw or "").strip()
@@ -44,9 +50,10 @@ def _build_deterministic_summary(
     category_name: str,
     priority: str,
     identity_hiding: bool,
+    language: str = "en",
 ) -> str:
     """Clean 2-3 sentence executive summary fallback when the LLM key is unavailable."""
-    core_issue = (current_summary or "").strip()
+    core_issue = (current_summary or "").strip().rstrip(" .")
     cleaned_body = _clean_text_for_summary(normalized_text_en or complaint_text)
 
     if len(core_issue) < 20 and cleaned_body:
@@ -59,10 +66,30 @@ def _build_deterministic_summary(
         place_parts.append(taluka.strip())
     place_str = ", ".join(place_parts) if place_parts else "the reported area"
 
-    s1 = f"A citizen has reported a grievance regarding {core_issue or category_name or 'a civic issue'} in {place_str}."
-    if cleaned_body and cleaned_body.lower() not in (core_issue or "").lower():
-        excerpt = cleaned_body[:240].rstrip(" ,.;:")
-        s2 = f"Key details extracted from the submission indicate: {excerpt}."
+    # Avoid duplicating location when it is already mentioned inside core_issue
+    issue_lower = core_issue.lower()
+    taluka_in_issue = bool(taluka and taluka.strip().lower() in issue_lower)
+    loc_in_issue = bool(locality and locality.strip().lower() in issue_lower)
+    subject = core_issue or category_name or "a civic issue"
+    location_clause = "" if (taluka_in_issue or loc_in_issue) else f" in {place_str}"
+
+    if language == "hi":
+        return (
+            f"नागरिक ने {subject}{location_clause} से संबंधित शिकायत दर्ज की है। "
+            f"यह मामला {category_name or 'सार्वजनिक शिकायत'} श्रेणी के अंतर्गत आता है और इसकी प्राथमिकता {priority or 'MEDIUM'} है। "
+            f"जांच और समय पर समाधान के लिए इसे {department_name or 'संबंधित विभाग'} को भेजा गया है।"
+        )
+    if language == "mr":
+        return (
+            f"नागरिकाने {subject}{location_clause} यासंबंधित तक्रार नोंदवली आहे। "
+            f"हे प्रकरण {category_name or 'सार्वजनिक तक्रार'} प्रवर्गात येते आणि याची प्राधान्यता {priority or 'MEDIUM'} आहे। "
+            f"तपासणी आणि वेळेत निवारणासाठी ते {department_name or 'संबंधित विभागाकडे'} पाठवले गेले आहे."
+        )
+
+    s1 = f"A citizen has reported a grievance regarding {subject}{location_clause}."
+    if cleaned_body and cleaned_body.lower() not in issue_lower and not cleaned_body.lower().startswith("a citizen has reported"):
+        excerpt = cleaned_body[:220].rstrip(" ,.;:")
+        s2 = f"Key details indicate: {excerpt}."
     else:
         s2 = f"This case falls under {category_name or 'general public grievances'} and is prioritized as {priority or 'MEDIUM'}."
     s3 = f"It has been routed to the {department_name or 'concerned department'} for verification and timely resolution."
@@ -82,11 +109,17 @@ def generate_executive_case_summary(
     priority: str = "MEDIUM",
     status: str = "",
     identity_hiding: bool = False,
+    language: str = "en",
 ) -> tuple[str, str]:
     """Generate a formal 3-4 sentence executive summary for admin/officer case review.
 
     Returns ``(summary_text, model_used)``.
     """
+    lang_code = (language or "en").strip().lower()
+    if lang_code not in _LANG_INSTRUCTIONS:
+        lang_code = "en"
+    lang_name, lang_style = _LANG_INSTRUCTIONS[lang_code]
+
     safe_source = redact_pii_text(
         (normalized_text_en or complaint_text or "").strip(),
         sensitive_case=identity_hiding,
@@ -104,6 +137,7 @@ def generate_executive_case_summary(
             category_name=category_name,
             priority=priority,
             identity_hiding=identity_hiding,
+            language=lang_code,
         )
         return summary, "deterministic-summary-fallback"
 
@@ -114,27 +148,27 @@ def generate_executive_case_summary(
             api_key=settings.groq_api_key,
             model=settings.groq_llm_model,
             temperature=0.2,
-            max_tokens=220,
+            max_tokens=280,
         )
 
         system_prompt = (
             "You are a senior government grievance analyst writing an executive case brief "
             "for a District Admin and Department Officer.\n"
-            "Write a clear, formal, factual summary in EXACTLY 3 to 4 sentences (50 to 85 words) "
-            "in crisp English.\n"
+            f"Write a clear, formal, factual summary in EXACTLY 3 to 4 sentences (50 to 85 words) in {lang_style}.\n"
             "Rules:\n"
+            f"- Output language MUST be strictly {lang_name}.\n"
             "- Explain the ACTUAL civic/public problem clearly in plain professional language.\n"
             "- Mention the location (taluka/locality), duration, affected people, or specific issue details "
-            "ONLY if present in the input.\n"
+            "ONLY if present in the input. Do NOT repeat the location twice.\n"
             "- Ignore casual chat greetings or filler (e.g., 'hello buddy', 'what's up', 'bro').\n"
-            "- Focus on the PRIMARY complaint assigned to the listed department (ignore unrelated secondary "
-            "issues briefly if mentioned, or note them concisely only as context).\n"
+            "- Focus on the PRIMARY complaint assigned to the listed department.\n"
             "- End with a concise sentence stating the recommended departmental attention/action.\n"
             "- If the case is confidential/protected, NEVER reveal names, phone numbers, or exact addresses.\n"
             "- Output ONLY the paragraph text. No bullet points, no markdown, no labels like 'Summary:'."
         )
 
         user_prompt = (
+            f"Output Language: {lang_name}\n"
             f"Department: {department_name or 'Concerned Department'}\n"
             f"Category: {category_name or 'Civic Grievance'}\n"
             f"Taluka: {taluka or 'Unknown'}\n"
@@ -156,7 +190,7 @@ def generate_executive_case_summary(
         if isinstance(content, list):
             content = " ".join(str(part) for part in content)
         summary = re.sub(r"\s+", " ", str(content or "")).strip().strip('"')
-        if len(summary) >= 40:
+        if len(summary) >= 35:
             return summary, settings.groq_llm_model
     except Exception as exc:
         logger.warning("Executive summary LLM call failed, using deterministic fallback: %s", exc)
@@ -171,5 +205,6 @@ def generate_executive_case_summary(
         category_name=category_name,
         priority=priority,
         identity_hiding=identity_hiding,
+        language=lang_code,
     )
     return fallback, "deterministic-summary-fallback"

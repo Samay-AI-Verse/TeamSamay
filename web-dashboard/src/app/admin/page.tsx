@@ -280,21 +280,21 @@ function TotalComplaintsLineChart({
           ))}
         </svg>
 
-        {/* Floating Tooltip Card */}
-        {activePoint && (
-          <div className="pointer-events-none absolute right-4 top-2 rounded-xl border border-[#e5ded2] bg-white px-3.5 py-2.5 text-xs shadow-lg">
-            <p className="mb-1 text-[10px] font-semibold text-[#78716c]">{activePoint.label}</p>
+        {/* Floating Tooltip Card — only on hover, placed on left so latest points stay unobstructed */}
+        {hoverIdx !== null && series[hoverIdx] && (
+          <div className="pointer-events-none absolute left-14 top-2 rounded-xl border border-[#e5ded2] bg-white/95 px-3.5 py-2.5 text-xs shadow-lg backdrop-blur-xs">
+            <p className="mb-1 text-[10px] font-semibold text-[#78716c]">{series[hoverIdx].label}</p>
             <div className="flex items-center justify-between gap-5">
               <span className="inline-flex items-center gap-1.5 text-[#44403c]">
                 <span className="h-2 w-2 rounded-full bg-[#2563eb]" /> Pending
               </span>
-              <span className="font-mono font-bold text-[#161614]">{activePoint.pending}</span>
+              <span className="font-mono font-bold text-[#161614]">{series[hoverIdx].pending}</span>
             </div>
             <div className="mt-1 flex items-center justify-between gap-5">
               <span className="inline-flex items-center gap-1.5 text-[#44403c]">
                 <span className="h-2 w-2 rounded-full bg-[#06b6d4]" /> In Progress
               </span>
-              <span className="font-mono font-bold text-[#161614]">{activePoint.inProgress}</span>
+              <span className="font-mono font-bold text-[#161614]">{series[hoverIdx].inProgress}</span>
             </div>
           </div>
         )}

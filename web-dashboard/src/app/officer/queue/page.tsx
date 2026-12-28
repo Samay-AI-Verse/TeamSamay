@@ -781,9 +781,12 @@ function AllComplaintsContent() {
                       <td className="max-w-[240px] px-2.5 py-2.5">
                         <p
                           className="truncate font-semibold text-[#1c1917]"
-                          title={g.ai_summary || g.category_id}
+                          title={categoryMap.get(g.category_id)?.subcategory || g.ai_summary || g.category_id}
                         >
-                          {g.ai_summary || g.category_id}
+                          {categoryMap.get(g.category_id)?.subcategory ||
+                            (g.ai_summary && !g.ai_summary.startsWith("A citizen has reported")
+                              ? g.ai_summary
+                              : g.category_id)}
                         </p>
                         <p className="mt-0.5 flex items-center gap-1.5 truncate text-[10px] text-[#78716c]">
                           <span className="inline-flex items-center gap-1 truncate">
