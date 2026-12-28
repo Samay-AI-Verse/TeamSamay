@@ -91,13 +91,13 @@ function AllComplaintsContent() {
   const [drawerErr, setDrawerErr] = useState<string | null>(null);
 
   const listQ = useQuery({
-    queryKey: ["all-complaints-ops"],
+    queryKey: ["grievances-list", 200],
     queryFn: () => {
       const p = new URLSearchParams();
       p.set("limit", "200");
       return api.listGrievances(p);
     },
-    staleTime: 20_000,
+    staleTime: 60_000,
   });
 
   const analyticsQ = useQuery({
@@ -130,7 +130,7 @@ function AllComplaintsContent() {
       setDrawerErr(null);
       setDrawerMsg("Department updated and recorded in audit trail.");
       setReassignReason("");
-      qc.invalidateQueries({ queryKey: ["all-complaints-ops"] });
+      qc.invalidateQueries({ queryKey: ["grievances-list", 200] });
       qc.invalidateQueries({ queryKey: ["complaint-drawer-detail", selectedId] });
     },
     onError: (e) => setDrawerErr(e instanceof Error ? e.message : "Could not reassign department."),
@@ -152,7 +152,7 @@ function AllComplaintsContent() {
     onSuccess: () => {
       setDrawerErr(null);
       setDrawerMsg("Review decision saved and workflow resumed.");
-      qc.invalidateQueries({ queryKey: ["all-complaints-ops"] });
+      qc.invalidateQueries({ queryKey: ["grievances-list", 200] });
       qc.invalidateQueries({ queryKey: ["complaint-drawer-detail", selectedId] });
     },
     onError: (e) => setDrawerErr(e instanceof Error ? e.message : "Decision failed."),
@@ -626,7 +626,23 @@ function AllComplaintsContent() {
                     </td>
                   </tr>
                 )}
-                {!listQ.isLoading && pageRows.length === 0 && (
+                {listQ.isError && (
+                  <tr>
+                    <td colSpan={8} className="px-4 py-10 text-center">
+                      <p className="font-semibold text-rose-800">Could not load complaints</p>
+                      <p className="mt-1 text-[11px] text-rose-700">{listQ.error.message}</p>
+                      <button
+                        suppressHydrationWarning
+                        type="button"
+                        onClick={() => listQ.refetch()}
+                        className="mt-3 rounded-full bg-[#24221f] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#cf6d39]"
+                      >
+                        Retry
+                      </button>
+                    </td>
+                  </tr>
+                )}
+                {!listQ.isLoading && !listQ.isError && pageRows.length === 0 && (
                   <tr>
                     <td colSpan={8} className="px-4 py-12 text-center text-[#78716c]">
                       No complaints match your current filters.

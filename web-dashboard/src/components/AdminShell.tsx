@@ -1,11 +1,10 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-  Activity,
   Bell,
   Building2,
   CheckCheck,
@@ -80,6 +79,18 @@ export function AdminShell({
   const [mobileMenuOpen,  setMobileMenuOpen]  = useState(false);
   const [notifPanelOpen,  setNotifPanelOpen]  = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const profileRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!profileMenuOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (profileRef.current && !profileRef.current.contains(e.target as Node)) {
+        setProfileMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    return () => document.removeEventListener("mousedown", onPointerDown);
+  }, [profileMenuOpen]);
 
   /* ── Department name ── */
   const deptQ = useQuery({
@@ -95,7 +106,8 @@ export function AdminShell({
     queryKey: ["notifications"],
     queryFn: api.listNotifications,
     enabled: !!user && (user.role === "DEPARTMENT" || user.role === "OFFICER" || user.role === "ADMIN"),
-    refetchInterval: 30_000,
+    staleTime: 60_000,
+    refetchInterval: 60_000,
   });
   const markReadMut = useMutation({
     mutationFn: api.markNotificationRead,
@@ -280,6 +292,7 @@ export function AdminShell({
 
         {/* Bottom User Profile Trigger + Click Popover (Email & Sign out inside) */}
         <div
+          ref={profileRef}
           className={`relative mt-auto border-t border-white/[0.07] py-3 ${
             !isMobile && isExpandedSidebar ? "flex justify-center px-2" : "px-2.5"
           }`}

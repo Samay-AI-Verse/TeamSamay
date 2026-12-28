@@ -203,13 +203,16 @@ export function AuthPortal() {
     try {
       const res = await api.login(email.trim(), password);
       if (adminMode && res.user.role !== "ADMIN") {
+        if (res.refresh_token) {
+          api.logout(res.refresh_token).catch(() => {});
+        }
         setError("Access restricted. This account does not have Admin privileges.");
         return;
       }
       window.sessionStorage.removeItem("samadhan_pending_google_registration");
       setHasPendingGoogleRegistration(false);
       setSession(res.access_token, res.user, res.refresh_token);
-      router.push(routeForRole(res.user.role));
+      router.replace(routeForRole(res.user.role));
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Invalid email or password.";
       setError(msg);
@@ -235,7 +238,7 @@ export function AuthPortal() {
       window.sessionStorage.removeItem("samadhan_pending_google_registration");
       setHasPendingGoogleRegistration(false);
       setSession(res.access_token, res.user, res.refresh_token);
-      router.push(routeForRole(res.user.role));
+      router.replace(routeForRole(res.user.role));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not switch account to Citizen.");
     } finally {
