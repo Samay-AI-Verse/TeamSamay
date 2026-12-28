@@ -54,6 +54,7 @@ import {
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { AttachmentGallery } from "@/components/AttachmentGallery";
+import { CitizenOverviewChart } from "@/components/CitizenOverviewChart";
 import { PolicyGateBadge, PriorityBadge, StatusBadge } from "@/components/Badges";
 import { NANDED_TALUKAS } from "@/lib/i18n";
 import type {
@@ -1516,12 +1517,17 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
           }`}
         >
           {!collapsed && (
-            <div className="flex items-center gap-2 min-w-0">
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#cf6d39] text-white">
-                <ShieldCheck className="h-4 w-4" />
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#e07b42] to-[#b85020] text-white shadow-[0_6px_16px_-6px_rgba(207,109,57,0.75)] ring-1 ring-white/15">
+                <svg viewBox="0 0 32 32" fill="none" className="h-4.5 w-4.5" aria-hidden="true">
+                  <circle cx="16" cy="9.5" r="3" fill="#fff7ed" />
+                  <path d="M5 23C6.8 16.5 11 13.5 16 13.5C21 13.5 25.2 16.5 27 23" stroke="#fff7ed" strokeWidth="2.4" strokeLinecap="round" />
+                  <path d="M4 23H28" stroke="#fed7aa" strokeWidth="2" strokeLinecap="round" />
+                  <path d="M11 23V16.8M16 23V14.2M21 23V16.8" stroke="#fed7aa" strokeWidth="1.6" strokeLinecap="round" />
+                </svg>
               </span>
-              <span className="truncate text-[15px] font-bold tracking-[0.06em] text-white uppercase">
-                SETU
+              <span className="truncate text-[14px] font-extrabold tracking-[0.09em] text-white uppercase">
+                LOKSETU
               </span>
             </div>
           )}
@@ -2044,8 +2050,8 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                 ref={homeScrollRef}
                 className="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain [overflow-anchor:none]"
               >
-                <div className="mx-auto flex min-h-full w-full max-w-2xl flex-col justify-start gap-5 px-4 py-5 sm:gap-6 sm:px-6">
-                  <div className="pt-2">
+                <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col justify-start gap-5 px-4 py-6 sm:gap-6 sm:px-6 sm:py-8">
+                  <div className="pt-1">
                     <h1 className="inline-block rounded-[12px] bg-[#cf6d39]/12 px-4 py-1.5 text-2xl font-bold tracking-tight text-[#161614] sm:text-3xl">
                       Welcome, {firstName}!
                     </h1>
@@ -2054,139 +2060,21 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                     </p>
                   </div>
 
-                  {/* Upgraded Dashboard Snapshot Card with Filled Pie Chart & KPI Tiles */}
-                  <div className="rounded-[18px] border border-[#e0d9cc] bg-[#faf8f4] p-5 sm:p-6">
-                    <div className="mb-4 flex items-center justify-between gap-2">
-                      <div>
-                        <h2 className="text-sm font-semibold text-[#161614]">
-                          Complaint Overview
-                        </h2>
-                        <p className="text-xs text-[#78716c]">
-                          Live status distribution of your submitted grievances
-                        </p>
-                      </div>
-                      <button
-                        suppressHydrationWarning
-                        type="button"
-                        onClick={() => setView("records")}
-                        className="inline-flex items-center gap-1 rounded-full border border-[#d6cfc2] bg-white px-3 py-1.5 text-xs font-semibold text-[#cf6d39] transition hover:border-[#cf6d39]"
-                      >
-                        View all <ArrowRight className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-
-                    <div className="space-y-4">
-                      {/* Simple plain-language status summary (no confusing 0% donut chart) */}
-                      <div className="grid w-full grid-cols-1 gap-2.5 sm:grid-cols-3">
-                        <button
-                          suppressHydrationWarning
-                          type="button"
-                          onClick={() => {
-                            setStatusFilter("In Progress");
-                            setView("records");
-                          }}
-                          className="rounded-xl border border-[#e8e1d5] bg-white px-4 py-3.5 text-left transition hover:border-[#cf6d39]/60"
-                        >
-                          <span className="flex items-center gap-2 text-xs font-medium text-[#57534e]">
-                            <span className="h-2 w-2 rounded-full bg-[#cf6d39]" />
-                            Being Worked On
-                          </span>
-                          <p className="mt-1.5 font-mono text-2xl font-bold text-[#161614]">
-                            {stats.active}
-                          </p>
-                          <p className="mt-0.5 text-[11px] text-[#78716c]">Assigned to a department</p>
-                        </button>
-
-                        <button
-                          suppressHydrationWarning
-                          type="button"
-                          onClick={() => {
-                            setStatusFilter("Pending Human Review");
-                            setView("records");
-                          }}
-                          className="rounded-xl border border-[#e8e1d5] bg-white px-4 py-3.5 text-left transition hover:border-[#44403c]/50"
-                        >
-                          <span className="flex items-center gap-2 text-xs font-medium text-[#57534e]">
-                            <span className="h-2 w-2 rounded-full bg-[#44403c]" />
-                            Waiting for Review
-                          </span>
-                          <p className="mt-1.5 font-mono text-2xl font-bold text-[#161614]">
-                            {stats.review}
-                          </p>
-                          <p className="mt-0.5 text-[11px] text-[#78716c]">Officer check in queue</p>
-                        </button>
-
-                        <button
-                          suppressHydrationWarning
-                          type="button"
-                          onClick={() => {
-                            setStatusFilter("Resolved");
-                            setView("records");
-                          }}
-                          className="rounded-xl border border-[#e8e1d5] bg-white px-4 py-3.5 text-left transition hover:border-emerald-600/50"
-                        >
-                          <span className="flex items-center gap-2 text-xs font-medium text-[#57534e]">
-                            <span className="h-2 w-2 rounded-full bg-emerald-600" />
-                            Completed
-                          </span>
-                          <p className="mt-1.5 font-mono text-2xl font-bold text-[#161614]">
-                            {stats.resolved}
-                          </p>
-                          <p className="mt-0.5 text-[11px] text-[#78716c]">Resolved complaints</p>
-                        </button>
-                      </div>
-
-                      {stats.total > 0 && (
-                        <div>
-                          <div className="flex h-2 w-full overflow-hidden rounded-full bg-[#ece5d8]">
-                            {stats.active > 0 && (
-                              <div
-                                className="h-full bg-[#cf6d39] transition-all duration-500"
-                                style={{ width: `${(stats.active / stats.total) * 100}%` }}
-                              />
-                            )}
-                            {stats.review > 0 && (
-                              <div
-                                className="h-full bg-[#57534e] transition-all duration-500"
-                                style={{ width: `${(stats.review / stats.total) * 100}%` }}
-                              />
-                            )}
-                            {stats.resolved > 0 && (
-                              <div
-                                className="h-full bg-emerald-600 transition-all duration-500"
-                                style={{ width: `${(stats.resolved / stats.total) * 100}%` }}
-                              />
-                            )}
-                          </div>
-                          <p className="mt-2 text-xs text-[#57534e]">
-                            You have filed <strong className="font-mono text-[#161614]">{stats.total}</strong>{" "}
-                            {stats.total === 1 ? "complaint" : "complaints"}
-                            {stats.resolved > 0
-                              ? ` — ${stats.resolved} resolved so far.`
-                              : " — updates will appear here as officers respond."}
-                          </p>
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#e8e1d5] pt-3 text-xs text-[#57534e]">
-                      <span>
-                        Total filed:{" "}
-                        <strong className="font-mono text-[#161614]">{stats.total}</strong>
-                      </span>
-                      <button
-                        suppressHydrationWarning
-                        type="button"
-                        onClick={() => {
-                          setStatusFilter("ALL");
-                          setView("records");
-                        }}
-                        className="font-semibold text-[#b95c2b] hover:underline"
-                      >
-                        Track status details →
-                      </button>
-                    </div>
-                  </div>
+                  {/* Interactive Complaint Overview Ring Chart & Breakdown */}
+                  <CitizenOverviewChart
+                    active={stats.active}
+                    review={stats.review}
+                    resolved={stats.resolved}
+                    total={stats.total}
+                    onSelectStatus={(status) => {
+                      setStatusFilter(status);
+                      setView("records");
+                    }}
+                    onViewAll={() => {
+                      setStatusFilter("ALL");
+                      setView("records");
+                    }}
+                  />
 
                   {/* Single Clean Line of Starter Pills */}
                   <div className="flex flex-wrap items-center gap-2">
