@@ -500,7 +500,13 @@ def _handle_message(
         return _status_for_contact(session, user, code), _BTN_MENU
     if upper == "CANCEL":
         if contact.active_draft_id:
-            grievance_service.cancel_draft(session, contact.active_draft_id, _actor(user))
+            existing_draft = session.get(GrievanceDraft, contact.active_draft_id)
+            if (
+                existing_draft is not None
+                and existing_draft.citizen_id == user.id
+                and existing_draft.status == "DRAFT"
+            ):
+                grievance_service.cancel_draft(session, contact.active_draft_id, _actor(user))
             contact.active_draft_id = None
         return "Draft cancelled. Send a new message whenever you want to report an issue.", _BTN_MENU
     if not message:
@@ -522,6 +528,17 @@ def _handle_message(
         audio_bytes, audio_filename, audio_mime_type = downloaded
         raw_text_for_intake = None
 
+    active_draft_id = contact.active_draft_id
+    if active_draft_id is not None:
+        existing_draft = session.get(GrievanceDraft, active_draft_id)
+        if (
+            existing_draft is None
+            or existing_draft.citizen_id != user.id
+            or existing_draft.status != "DRAFT"
+        ):
+            contact.active_draft_id = None
+            active_draft_id = None
+
     response = grievance_service.create_intake_draft(
         session=session,
         actor=_actor(user),
@@ -531,7 +548,7 @@ def _handle_message(
         audio_filename=audio_filename,
         audio_mime_type=audio_mime_type,
         language_hint=None,
-        draft_id=contact.active_draft_id,
+        draft_id=active_draft_id,
     )
     contact.active_draft_id = response.draft_id
     transcript_prefix = ""
@@ -541,7 +558,7 @@ def _handle_message(
             transcript_prefix = f"Voice note heard: \"{heard}\"\n\n"
     if response.submitted_grievance is not None:
         grievance = response.submitted_grievance.grievance
-        contact.active_draft_id = response.draft_id
+        contact.active_draft_id = None
         assignee = grievance.assigned_to_label or grievance.department_id
         friendly_status = _citizen_status_label(grievance.status)
         if grievance.status == "In Progress":
