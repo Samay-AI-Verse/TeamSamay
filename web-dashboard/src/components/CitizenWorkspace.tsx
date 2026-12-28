@@ -1492,7 +1492,7 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
           type="submit"
           disabled={chatLoading || (!complaintText.trim() && !audioBlob && !pendingPhoto)}
           aria-label="Send message"
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[#5a8bd6] text-white transition-all hover:bg-[#4273be] disabled:bg-[#dfd8cc] disabled:text-[#8c857a]"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#121316] text-white transition-all hover:bg-[#5a8bd6] disabled:bg-[#edf2fa] disabled:text-[#9aa2ae]"
         >
           {docked ? <Send className="h-4 w-4" /> : <ArrowUp className="h-4 w-4" />}
         </button>
@@ -1500,35 +1500,37 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
     </div>
   );
 
-  // Dark Warm Charcoal Sidebar (Exact SPACE reference!)
+  // Unified Obsidian Sidebar (Exact match with Admin & Department dashboards)
   const renderSidebarInner = (isMobile = false) => {
     const collapsed = !isMobile && sidebarCollapsed;
 
     return (
       <div
-        className={`flex h-full flex-col bg-[#282622] text-[#e6e9ef] ${
-          isMobile ? "" : "overflow-hidden rounded-[18px] border border-white/[0.10] shadow-lg"
+        className={`flex h-full flex-col bg-[#121316] text-[#e6e9ef] ${
+          isMobile ? "" : "overflow-hidden rounded-[24px]"
         }`}
       >
         {/* Brand Row */}
         <div
-          className={`flex items-center px-3.5 pb-4 pt-4 ${
-            collapsed ? "justify-center" : "justify-between"
+          className={`flex items-center px-4 pb-5 pt-5 ${
+            collapsed ? "justify-center px-2" : "justify-between"
           }`}
         >
           {!collapsed && (
-            <div className="flex items-center gap-2.5 min-w-0">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#8fb3e8] to-[#4273be] text-white shadow-[0_6px_16px_-6px_rgba(207,109,57,0.75)] ring-1 ring-white/15">
-                <svg viewBox="0 0 32 32" fill="none" className="h-4.5 w-4.5" aria-hidden="true">
-                  <circle cx="16" cy="9.5" r="3" fill="#fff7ed" />
-                  <path d="M5 23C6.8 16.5 11 13.5 16 13.5C21 13.5 25.2 16.5 27 23" stroke="#fff7ed" strokeWidth="2.4" strokeLinecap="round" />
-                  <path d="M4 23H28" stroke="#dce8fa" strokeWidth="2" strokeLinecap="round" />
-                  <path d="M11 23V16.8M16 23V14.2M21 23V16.8" stroke="#dce8fa" strokeWidth="1.6" strokeLinecap="round" />
-                </svg>
-              </span>
-              <span className="truncate text-[14px] font-extrabold tracking-[0.09em] text-white uppercase">
-                JanSparsh
-              </span>
+            <div className="flex min-w-0 items-center gap-2.5">
+              <img
+                src="/brand/jansparsh-logo.jpg"
+                alt="JanSparsh"
+                className="h-9 w-9 shrink-0 rounded-xl object-cover"
+              />
+              <div className="min-w-0 leading-tight">
+                <span className="block truncate text-[15px] font-bold tracking-[0.01em] text-white">
+                  JanSparsh
+                </span>
+                <span className="block truncate text-[10px] font-medium text-[#8b93a1]">
+                  Citizen Portal
+                </span>
+              </div>
             </div>
           )}
           {!isMobile ? (
@@ -1537,7 +1539,7 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
               type="button"
               onClick={() => setSidebarCollapsed((p) => !p)}
               title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-              className="rounded-[8px] p-1.5 text-[#8f8a82] transition-colors hover:bg-white/[0.06] hover:text-white"
+              className="rounded-xl p-1.5 text-[#8b93a1] transition-colors hover:bg-white/[0.08] hover:text-white"
             >
               {collapsed ? (
                 <PanelLeftOpen className="h-4 w-4" />
@@ -1550,7 +1552,7 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
               suppressHydrationWarning
               type="button"
               onClick={() => setMobileMenuOpen(false)}
-              className="rounded-[8px] p-1.5 text-[#8f8a82] hover:bg-white/[0.06] hover:text-white"
+              className="rounded-xl p-1.5 text-[#8b93a1] hover:bg-white/[0.08] hover:text-white"
             >
               <X className="h-4 w-4" />
             </button>
@@ -1558,7 +1560,7 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
         </div>
 
         {/* Navigation */}
-        <nav className="mt-1 space-y-1 px-2">
+        <nav className={`mt-1 space-y-1.5 ${collapsed ? "px-2" : "px-3"}`}>
           {navItems.map((item) => {
             const Icon = item.icon;
             return (
@@ -1568,28 +1570,30 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                 type="button"
                 title={collapsed ? item.label : undefined}
                 onClick={item.onClick}
-                className={`flex w-full items-center gap-2.5 rounded-[10px] px-3 py-2.5 text-[13px] font-medium transition-all ${
-                  collapsed ? "justify-center" : "justify-between"
+                className={`flex w-full items-center rounded-[14px] text-[13px] font-semibold transition-all duration-200 ${
+                  collapsed ? "h-11 w-11 justify-center" : "justify-between px-3.5 py-2.5"
                 } ${
                   item.active
-                    ? "bg-[#3a332d] text-[#8fb3e8]"
-                    : "text-[#9ca3af] hover:bg-white/[0.06] hover:text-[#f4f6f9]"
+                    ? "bg-[#8fb3e8] text-[#121316]"
+                    : "text-[#9ca3af] hover:bg-white/[0.07] hover:text-white"
                 }`}
               >
-                <span className="flex items-center gap-2.5 min-w-0">
+                <span className="flex min-w-0 items-center gap-3">
                   <Icon
-                    className={`h-4 w-4 shrink-0 ${
-                      item.active ? "text-[#5a8bd6]" : "text-[#8a857d]"
+                    className={`h-[18px] w-[18px] shrink-0 ${
+                      item.active ? "text-[#121316]" : "text-[#8b93a1]"
                     }`}
                   />
                   {!collapsed && <span className="truncate">{item.label}</span>}
                 </span>
                 {!collapsed && item.badge !== undefined && (
                   <span
-                    className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold ${
-                      item.id === "notifications"
-                        ? "bg-[#5a8bd6] text-white"
-                        : "bg-white/[0.08] text-[#cfcac2]"
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                      item.active
+                        ? "bg-[#121316] text-white"
+                        : item.id === "notifications"
+                          ? "bg-[#8fb3e8] text-[#121316]"
+                          : "bg-white/[0.08] text-[#c5cbd6]"
                     }`}
                   >
                     {item.badge}
@@ -1600,32 +1604,32 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
           })}
         </nav>
 
-        {/* Bottom User Profile Trigger + Clean Drop-Up Popover (Matches Admin Panel) */}
+        {/* Bottom User Profile Trigger + Clean Drop-Up Popover */}
         <div
           ref={profileRef}
-          className={`relative mt-auto border-t border-white/[0.07] py-3 ${
-            collapsed ? "flex justify-center px-2" : "px-2.5"
+          className={`relative mt-auto py-4 ${
+            collapsed ? "flex justify-center px-2" : "px-3"
           }`}
         >
           {profileMenuOpen && (
             <div
-              className={`absolute bottom-full z-50 mb-2 w-[240px] rounded-2xl border border-white/10 bg-[#1b1d22] p-3.5 text-[#e6e9ef] shadow-2xl ${
-                collapsed ? "left-2" : "left-2.5 right-2.5 w-auto"
+              className={`absolute bottom-full z-50 mb-2 w-[240px] rounded-[18px] bg-[#1b1d22] p-3.5 text-[#e6e9ef] shadow-2xl ${
+                collapsed ? "left-2" : "left-3 right-3 w-auto"
               }`}
             >
               <div className="flex items-center gap-2.5">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#5a8bd6] text-xs font-bold text-white">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#8fb3e8] text-xs font-bold text-[#121316]">
                   {getInitials(user.full_name)}
                 </span>
                 <div className="min-w-0">
                   <p className="truncate text-xs font-bold text-white">{user.full_name}</p>
-                  <p className="truncate text-[10px] uppercase tracking-wider text-[#8fb3e8]">
+                  <p className="truncate text-[10px] font-semibold uppercase tracking-wider text-[#8fb3e8]">
                     {user.role}
                   </p>
                 </div>
               </div>
 
-              <div className="mt-3 rounded-lg bg-white/[0.06] px-2.5 py-2 text-[11px] text-[#c5cbd6]">
+              <div className="mt-3 rounded-xl bg-white/[0.06] px-2.5 py-2 text-[11px] text-[#c5cbd6]">
                 <p className="truncate">{user.email}</p>
               </div>
 
@@ -1720,11 +1724,11 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
   };
 
   return (
-    <div className="flex h-dvh w-full gap-2.5 overflow-hidden bg-[#1b1d22] p-2.5 sm:p-3 lg:gap-3">
-      {/* Desktop Dark Sidebar */}
+    <div className="flex h-dvh w-full gap-3.5 overflow-hidden bg-[#f4f6f9] p-3.5">
+      {/* Desktop Obsidian Sidebar */}
       <aside
-        className={`hidden shrink-0 transition-all duration-200 lg:block ${
-          sidebarCollapsed ? "w-[64px]" : "w-[216px]"
+        className={`hidden shrink-0 transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] lg:block ${
+          sidebarCollapsed ? "w-[68px]" : "w-[232px]"
         }`}
       >
         {renderSidebarInner(false)}
@@ -1733,9 +1737,9 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
       {/* Mobile Dark Drawer */}
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden" onClick={() => setMobileMenuOpen(false)}>
-          <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" />
+          <div className="fixed inset-0 bg-black/50 backdrop-blur-sm" />
           <div
-            className="relative z-10 h-full w-[248px] overflow-hidden rounded-r-[18px] bg-[#282622] shadow-2xl"
+            className="relative z-10 h-full w-[256px] overflow-hidden rounded-r-[24px] bg-[#121316] shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             {renderSidebarInner(true)}
@@ -1743,14 +1747,14 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
         </div>
       )}
 
-      {/* Main Content Split (Warm Cream Cards Inside Obsidian Frame) */}
-      <div className="relative flex min-w-0 flex-1 gap-2.5 overflow-hidden">
+      {/* Main Content — seamless light #f4f6f9 canvas (NO outer dark frame) */}
+      <div className="relative flex min-w-0 flex-1 gap-3 overflow-hidden">
         {/* Center Column */}
         <div
           className={`flex min-w-0 flex-1 flex-col ${
             view === "chat"
-              ? "gap-2.5"
-              : "overflow-hidden rounded-[16px] bg-[#f4f6f9]"
+              ? "gap-3"
+              : "overflow-hidden rounded-[22px] bg-[#f4f6f9]"
           }`}
         >
           {/* Mobile menu trigger on non-chat views */}
@@ -1759,7 +1763,7 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
               suppressHydrationWarning
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="fixed left-4 top-4 z-20 flex h-9 w-9 items-center justify-center rounded-[10px] border border-[#e2e8f0] bg-[#f7f9fc] text-[#14161a] shadow-sm lg:hidden"
+              className="fixed left-4 top-4 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#14161a] shadow-[0_2px_10px_rgba(17,24,39,0.06)] lg:hidden"
               aria-label="Open menu"
             >
               <Menu className="h-4 w-4" />
