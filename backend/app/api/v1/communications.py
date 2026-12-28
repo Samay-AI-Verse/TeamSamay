@@ -198,6 +198,13 @@ def _message_content(message: dict[str, Any]) -> tuple[str | None, str]:
         text = message.get("text")
         body = text.get("body") if isinstance(text, dict) else None
         return (str(body)[:4000] if body else None, message_type)
+    if message_type in ("audio", "voice"):
+        media = message.get(message_type)
+        if isinstance(media, dict) and media.get("id"):
+            media_id = str(media["id"]).strip()
+            mime_type = str(media.get("mime_type") or "audio/ogg").split(";", 1)[0].strip()
+            return (f"__WA_AUDIO__:{media_id}:{mime_type}", "audio")
+        return None, "audio"
     if message_type == "interactive":
         interactive = message.get("interactive")
         if isinstance(interactive, dict):

@@ -486,8 +486,17 @@ def list_departments_management(
     if not dept_ids:
         return []
 
-    grievances = db.scalars(
-        select(Grievance).where(
+    grievances = db.execute(
+        select(
+            Grievance.department_id,
+            Grievance.broad_location_taluka,
+            Grievance.status,
+            Grievance.priority,
+            Grievance.due_at,
+            Grievance.created_at,
+            Grievance.updated_at,
+            Grievance.assigned_officer_id,
+        ).where(
             Grievance.department_id.in_(dept_ids),
             Grievance.data_origin != "SYNTHETIC_DEMO",
         )
@@ -496,7 +505,7 @@ def list_departments_management(
         select(User).where(User.department_id.in_(dept_ids), User.role.in_(["DEPARTMENT", "OFFICER"]))
     ).all()
 
-    g_by_dept: dict[str, list[Grievance]] = {}
+    g_by_dept: dict[str, list] = {}
     for g in grievances:
         g_by_dept.setdefault(g.department_id, []).append(g)
     u_by_dept: dict[str, list[User]] = {}
@@ -527,8 +536,17 @@ def get_department_management(
 
     now = datetime.now(timezone.utc)
     grievances = list(
-        db.scalars(
-            select(Grievance).where(
+        db.execute(
+            select(
+                Grievance.department_id,
+                Grievance.broad_location_taluka,
+                Grievance.status,
+                Grievance.priority,
+                Grievance.due_at,
+                Grievance.created_at,
+                Grievance.updated_at,
+                Grievance.assigned_officer_id,
+            ).where(
                 Grievance.department_id == department_id,
                 Grievance.data_origin != "SYNTHETIC_DEMO",
             )

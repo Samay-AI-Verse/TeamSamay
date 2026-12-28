@@ -242,6 +242,13 @@ def queue_grievance_notifications(
     if event not in {"submitted", "assignment"}:
         return
 
+    is_urgent = grievance.priority in {"CRITICAL", "HIGH"} or grievance.sensitive
+    urgency_prefix = (
+        f"🚨 URGENT [{grievance.priority}] "
+        if grievance.priority == "CRITICAL" or grievance.sensitive
+        else (f"⚠️ [{grievance.priority}] " if grievance.priority == "HIGH" else "")
+    )
+
     # Create in-app notification rows so mobile app and dashboards show live alerts immediately.
     if officer is not None and officer.role == "OFFICER" and officer.account_status == "APPROVED":
         session.add(
@@ -252,7 +259,7 @@ def queue_grievance_notifications(
                 channel="APP",
                 language=_locale(officer.preferred_language),
                 message=(
-                    f"New complaint {grievance.tracking_code} ({grievance.priority}) auto-assigned to you "
+                    f"{urgency_prefix}New complaint {grievance.tracking_code} auto-assigned to you "
                     f"for {department_name}. Location: {grievance.broad_location_taluka}."
                 ),
             )
@@ -265,11 +272,25 @@ def queue_grievance_notifications(
             channel="APP",
             language="en",
             message=(
-                f"Complaint {grievance.tracking_code} ({grievance.priority}) routed to {department_name}. "
+                f"{urgency_prefix}Complaint {grievance.tracking_code} routed to {department_name}. "
                 f"Assigned to: {grievance.assigned_to_label or department_name}."
             ),
         )
     )
+    if is_urgent:
+        session.add(
+            Notification(
+                grievance_id=grievance.id,
+                user_id=None,
+                recipient_role="ADMIN",
+                channel="APP",
+                language="en",
+                message=(
+                    f"{urgency_prefix}High-priority complaint {grievance.tracking_code} routed to "
+                    f"{department_name} ({grievance.broad_location_taluka})."
+                ),
+            )
+        )
 
     staff: dict[uuid.UUID, tuple[User, str]] = {}
     if officer is not None and officer.role == "OFFICER" and officer.account_status == "APPROVED":
@@ -430,13 +451,23 @@ def _send_whatsapp(settings: BackendSettings, delivery: NotificationDelivery) ->
         template_name = getattr(settings, template_setting, "") if template_setting else ""
         if not template_name:
             if delivery.template_key == "staff_assignment":
+                prio = str(payload.get("priority", "MEDIUM")).upper()
+                header = (
+                    f"🚨 URGENT [{prio}] COMPLAINT ASSIGNED!"
+                    if prio == "CRITICAL"
+                    else (
+                        f"⚠️ [{prio}] New complaint assigned to you."
+                        if prio == "HIGH"
+                        else "A new complaint has been assigned to you on SamadhanSetu."
+                    )
+                )
                 text_body = (
                     f"Hi Officer {payload.get('name', '')},\n"
-                    f"A new complaint has been assigned to you on SamadhanSetu.\n\n"
+                    f"{header}\n\n"
                     f"Tracking ID: {payload.get('tracking_code', '')}\n"
                     f"Department: {payload.get('department', '')}\n"
                     f"Category: {payload.get('category', '')}\n"
-                    f"Priority: {payload.get('priority', 'MEDIUM')}\n"
+                    f"Priority: {prio}\n"
                     f"Location: {payload.get('location', '')}\n\n"
                     f"Reply {payload.get('action', 'ACCEPT')} {payload.get('action_token', '')} "
                     "to acknowledge, or open the SamadhanSetu Officer app."
