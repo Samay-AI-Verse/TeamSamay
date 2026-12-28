@@ -12,7 +12,9 @@ import {
   MapPin,
   Settings,
   ShieldCheck,
+  UserPlus,
   Users,
+  X,
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
@@ -30,6 +32,15 @@ export default function DepartmentDetailPage() {
   const [tab, setTab] = useState<Tab>("overview");
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [showAddOfficer, setShowAddOfficer] = useState(false);
+  const [officerForm, setOfficerForm] = useState({
+    full_name: "",
+    email: "",
+    phone_number: "",
+    password: "",
+    designation: "",
+    employee_id: "",
+  });
 
   const detailQ = useQuery({
     queryKey: ["department-management-detail", departmentId],
@@ -98,6 +109,36 @@ export default function DepartmentDetailPage() {
       qc.invalidateQueries({ queryKey: ["departments-management"] });
     },
     onError: (e) => setErr(e instanceof Error ? e.message : "Could not update staff member."),
+  });
+
+  const addOfficerMut = useMutation({
+    mutationFn: () =>
+      api.createOfficer({
+        full_name: officerForm.full_name.trim(),
+        email: officerForm.email.trim(),
+        phone_number: officerForm.phone_number.trim(),
+        password: officerForm.password,
+        department_id: departmentId,
+        designation: officerForm.designation.trim() || undefined,
+        employee_id: officerForm.employee_id.trim() || undefined,
+      }),
+    onSuccess: (created) => {
+      setErr(null);
+      setMsg(`Officer ${created.full_name} added to ${departmentId} and activated.`);
+      setShowAddOfficer(false);
+      setOfficerForm({
+        full_name: "",
+        email: "",
+        phone_number: "",
+        password: "",
+        designation: "",
+        employee_id: "",
+      });
+      qc.invalidateQueries({ queryKey: ["department-management-detail", departmentId] });
+      qc.invalidateQueries({ queryKey: ["departments-management"] });
+      qc.invalidateQueries({ queryKey: ["admin-officer-roster"] });
+    },
+    onError: (e) => setErr(e instanceof Error ? e.message : "Could not add officer."),
   });
 
   const d = detailQ.data;
@@ -246,16 +287,109 @@ export default function DepartmentDetailPage() {
         )}
 
         {d && tab === "staff" && (
-          <div className="rounded-2xl border border-[#e3dcd0] bg-[#faf8f4] p-5">
+          <div className="space-y-4 rounded-2xl border border-[#e3dcd0] bg-[#faf8f4] p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-bold text-[#161614]">
-                Leadership &amp; Officers ({d.staff.length})
-              </h2>
-              <span className="inline-flex items-center gap-1 text-[11px] text-[#78716c]">
-                <ShieldCheck className="h-3.5 w-3.5 text-emerald-700" />
-                {isAdmin ? "Admin can appoint Head & manage staff" : "Department Head can manage officers"}
-              </span>
+              <div>
+                <h2 className="text-sm font-bold text-[#161614]">
+                  Leadership &amp; Officers ({d.staff.length})
+                </h2>
+                <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-[#78716c]">
+                  <ShieldCheck className="h-3.5 w-3.5 text-emerald-700" />
+                  {isAdmin ? "Admin can add officers, appoint Head & manage staff" : "Department Head can add and manage officers"}
+                </p>
+              </div>
+              <button
+                suppressHydrationWarning
+                type="button"
+                onClick={() => {
+                  setErr(null);
+                  setShowAddOfficer((v) => !v);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#24221f] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#cf6d39]"
+              >
+                {showAddOfficer ? <X className="h-3.5 w-3.5" /> : <UserPlus className="h-3.5 w-3.5" />}
+                {showAddOfficer ? "Cancel" : "Add Officer"}
+              </button>
             </div>
+
+            {showAddOfficer && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  addOfficerMut.mutate();
+                }}
+                className="grid gap-3 rounded-xl border border-[#e3dcd0] bg-white p-4 sm:grid-cols-2 lg:grid-cols-3"
+              >
+                <input
+                  suppressHydrationWarning
+                  required
+                  minLength={2}
+                  placeholder="Officer full name"
+                  value={officerForm.full_name}
+                  onChange={(e) => setOfficerForm((p) => ({ ...p, full_name: e.target.value }))}
+                  className="rounded-lg border border-[#d6cfc2] bg-[#faf8f4] px-3 py-2 text-xs text-[#161614] outline-none focus:border-[#cf6d39]"
+                />
+                <input
+                  suppressHydrationWarning
+                  required
+                  type="email"
+                  placeholder="Email address"
+                  value={officerForm.email}
+                  onChange={(e) => setOfficerForm((p) => ({ ...p, email: e.target.value }))}
+                  className="rounded-lg border border-[#d6cfc2] bg-[#faf8f4] px-3 py-2 text-xs text-[#161614] outline-none focus:border-[#cf6d39]"
+                />
+                <input
+                  suppressHydrationWarning
+                  required
+                  pattern="[6-9][0-9]{9}"
+                  title="Enter a valid 10-digit Indian mobile number"
+                  placeholder="WhatsApp mobile (10 digits)"
+                  value={officerForm.phone_number}
+                  onChange={(e) =>
+                    setOfficerForm((p) => ({
+                      ...p,
+                      phone_number: e.target.value.replace(/\D/g, "").slice(0, 10),
+                    }))
+                  }
+                  className="rounded-lg border border-[#d6cfc2] bg-[#faf8f4] px-3 py-2 text-xs text-[#161614] outline-none focus:border-[#cf6d39]"
+                />
+                <input
+                  suppressHydrationWarning
+                  required
+                  minLength={8}
+                  type="password"
+                  placeholder="Temporary password (min 8 chars)"
+                  value={officerForm.password}
+                  onChange={(e) => setOfficerForm((p) => ({ ...p, password: e.target.value }))}
+                  className="rounded-lg border border-[#d6cfc2] bg-[#faf8f4] px-3 py-2 text-xs text-[#161614] outline-none focus:border-[#cf6d39]"
+                />
+                <input
+                  suppressHydrationWarning
+                  placeholder="Designation (optional)"
+                  value={officerForm.designation}
+                  onChange={(e) => setOfficerForm((p) => ({ ...p, designation: e.target.value }))}
+                  className="rounded-lg border border-[#d6cfc2] bg-[#faf8f4] px-3 py-2 text-xs text-[#161614] outline-none focus:border-[#cf6d39]"
+                />
+                <input
+                  suppressHydrationWarning
+                  placeholder="Employee ID (optional)"
+                  value={officerForm.employee_id}
+                  onChange={(e) => setOfficerForm((p) => ({ ...p, employee_id: e.target.value }))}
+                  className="rounded-lg border border-[#d6cfc2] bg-[#faf8f4] px-3 py-2 text-xs text-[#161614] outline-none focus:border-[#cf6d39]"
+                />
+                <div className="sm:col-span-2 lg:col-span-3">
+                  <button
+                    suppressHydrationWarning
+                    type="submit"
+                    disabled={addOfficerMut.isPending}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-emerald-700 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-800 disabled:opacity-50"
+                  >
+                    <UserPlus className="h-3.5 w-3.5" />
+                    {addOfficerMut.isPending ? "Adding..." : `Create Officer in ${d.department_name}`}
+                  </button>
+                </div>
+              </form>
+            )}
 
             {d.staff.length === 0 ? (
               <p className="mt-6 rounded-xl border border-dashed border-[#d6cfc2] bg-white p-8 text-center text-xs text-[#78716c]">

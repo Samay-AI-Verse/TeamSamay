@@ -10,6 +10,7 @@ import { useAuth } from "@/lib/auth-context";
 import { AdminShell } from "@/components/AdminShell";
 import { AttachmentGallery } from "@/components/AttachmentGallery";
 import { PolicyGateBadge, PriorityBadge, StatusBadge } from "@/components/Badges";
+import { formatReviewReason } from "@/lib/format-timeline";
 
 export default function OfficerGrievanceDetailPage() {
   const { user } = useAuth();
@@ -102,10 +103,13 @@ export default function OfficerGrievanceDetailPage() {
         </div>
       )}
 
-      {d && (
-        <div className="grid gap-5 lg:grid-cols-12">
-          {/* Primary Column — Big Clear Problem Statement First */}
-          <div className="space-y-5 lg:col-span-8">
+      {d && (() => {
+        const hasDuplicates = d.duplicate_candidates.length > 0;
+        const reviewReason = formatReviewReason(d.grievance.policy_gate_reason);
+        return (
+        <div className={`mx-auto max-w-5xl grid gap-5 ${hasDuplicates ? "lg:grid-cols-12" : ""}`}>
+          {/* Primary Column — Big Clear Problem Summary First (no distracting empty Work Orders / raw Activity Timeline) */}
+          <div className={`space-y-5 ${hasDuplicates ? "lg:col-span-8" : ""}`}>
             {d.grievance.identity_hiding && (
               <div className="flex items-start gap-2.5 rounded-xl border border-rose-300 bg-rose-50 p-4 text-xs text-rose-900">
                 <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
@@ -116,7 +120,7 @@ export default function OfficerGrievanceDetailPage() {
               </div>
             )}
 
-            <section className="rounded-xl border border-[#e3dcd0] bg-[#faf8f4] p-6">
+            <section className="rounded-2xl border border-[#e3dcd0] bg-[#faf8f4] p-6 sm:p-7">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <StatusBadge status={d.grievance.status} />
@@ -131,35 +135,53 @@ export default function OfficerGrievanceDetailPage() {
                 </span>
               </div>
 
-              {/* Big clear problem heading for non-technical readers */}
-              <h2 className="mt-4 text-xl font-bold leading-snug tracking-tight text-[#161614] sm:text-2xl">
-                {d.grievance.ai_summary || d.complaint_text}
-              </h2>
+              {/* Big clear summary for fast non-technical reading */}
+              <div className="mt-5">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#b95c2b]">
+                  Complaint Summary
+                </p>
+                <h2 className="mt-1.5 text-2xl font-bold leading-snug tracking-tight text-[#161614] sm:text-[26px]">
+                  {d.grievance.ai_summary || d.complaint_text}
+                </h2>
+              </div>
+
+              {reviewReason && (
+                <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50/90 px-4 py-3 text-sm leading-relaxed text-amber-950">
+                  <strong className="font-semibold">Why review is needed: </strong>
+                  {reviewReason}
+                </div>
+              )}
 
               {/* Clean key details row */}
-              <div className="mt-5 grid grid-cols-1 gap-3 border-t border-[#e8e1d5] pt-4 text-sm sm:grid-cols-3">
-                <div className="flex items-start gap-2">
+              <div className="mt-6 grid grid-cols-1 gap-4 border-t border-[#e8e1d5] pt-5 text-sm sm:grid-cols-3">
+                <div className="flex items-start gap-2.5">
                   <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#cf6d39]" />
                   <div>
-                    <p className="text-[11px] text-[#78716c]">Location</p>
+                    <p className="text-xs text-[#78716c]">Location</p>
                     <p className="font-semibold text-[#161614]">
                       {d.grievance.broad_location_taluka}
                     </p>
+                    {d.grievance.broad_location_locality &&
+                      d.grievance.broad_location_locality !== "Protected Locality" && (
+                        <p className="text-xs text-[#57534e]">
+                          {d.grievance.broad_location_locality}
+                        </p>
+                      )}
                   </div>
                 </div>
 
-                <div className="flex items-start gap-2">
+                <div className="flex items-start gap-2.5">
                   <Building2 className="mt-0.5 h-4 w-4 shrink-0 text-[#57534e]" />
                   <div>
-                    <p className="text-[11px] text-[#78716c]">Department</p>
+                    <p className="text-xs text-[#78716c]">Department</p>
                     <p className="font-semibold text-[#161614]">{deptName}</p>
                   </div>
                 </div>
 
-                <div className="flex items-start gap-2">
+                <div className="flex items-start gap-2.5">
                   <User className="mt-0.5 h-4 w-4 shrink-0 text-[#57534e]" />
                   <div>
-                    <p className="text-[11px] text-[#78716c]">Reported by</p>
+                    <p className="text-xs text-[#78716c]">Reported by</p>
                     <p className="truncate font-semibold text-[#161614]">
                       {d.grievance.citizen_display_name}
                     </p>
@@ -167,7 +189,7 @@ export default function OfficerGrievanceDetailPage() {
                 </div>
               </div>
 
-              <div className="mt-4 flex flex-wrap items-center gap-4 text-xs text-[#78716c]">
+              <div className="mt-4 flex flex-wrap items-center gap-5 text-xs text-[#78716c]">
                 <span className="inline-flex items-center gap-1.5">
                   <Calendar className="h-3.5 w-3.5" />
                   Submitted{" "}
@@ -190,11 +212,11 @@ export default function OfficerGrievanceDetailPage() {
 
               {/* Citizen's original statement if different */}
               {d.complaint_text && d.complaint_text !== d.grievance.ai_summary && (
-                <div className="mt-5 rounded-lg border border-[#e6dfd4] bg-white p-4">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#78716c]">
-                    Original Message
+                <div className="mt-5 rounded-xl border border-[#e6dfd4] bg-white p-5">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#78716c]">
+                    Original Citizen Message
                   </p>
-                  <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-[#292524]">
+                  <p className="mt-2 whitespace-pre-line text-[15px] leading-relaxed text-[#292524]">
                     {d.complaint_text}
                   </p>
                 </div>
@@ -317,9 +339,9 @@ export default function OfficerGrievanceDetailPage() {
             )}
           </div>
 
-          {/* Right Sidebar — Clean, Non-Technical History & Related Cases */}
-          <aside className="space-y-4 lg:col-span-4">
-            {d.duplicate_candidates.length > 0 && (
+          {/* Right Sidebar — Shown ONLY when similar nearby complaints exist */}
+          {hasDuplicates && (
+            <aside className="space-y-4 lg:col-span-4">
               <div className="rounded-xl border border-[#e3c7b5] bg-[#f8efe7] p-4">
                 <h2 className="text-xs font-bold uppercase tracking-wider text-[#7c3d1e]">
                   Similar Nearby Complaints ({d.duplicate_candidates.length})
@@ -344,54 +366,11 @@ export default function OfficerGrievanceDetailPage() {
                   ))}
                 </div>
               </div>
-            )}
-
-            <div className="rounded-xl border border-[#e3dcd0] bg-[#faf8f4] p-4">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-[#78716c]">
-                Work Orders
-              </h2>
-              <div className="mt-3 space-y-2">
-                {d.work_orders.length === 0 && (
-                  <p className="text-xs text-[#78716c]">No work orders assigned yet.</p>
-                )}
-                {d.work_orders.map((w) => (
-                  <div
-                    key={w.id}
-                    className="rounded-lg border border-[#e5ded2] bg-white p-3 text-xs"
-                  >
-                    <div className="font-mono font-semibold text-[#161614]">{w.mock_webhook_id}</div>
-                    <div className="mt-0.5 text-[11px] text-[#78716c]">
-                      Status: {w.dispatch_status}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="rounded-xl border border-[#e3dcd0] bg-[#faf8f4] p-4">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-[#78716c]">
-                Activity Timeline
-              </h2>
-              <div className="mt-3 space-y-2.5">
-                {d.audit_logs.map((a) => (
-                  <div
-                    key={a.id}
-                    className="rounded-lg border border-[#e5ded2] bg-white p-3 text-xs"
-                  >
-                    <div className="flex items-center justify-between gap-2 font-semibold text-[#161614]">
-                      <span>{a.actor.replaceAll("_", " ")}</span>
-                      <span className="truncate text-[10px] font-medium text-[#b95c2b]">
-                        {a.action_type.replaceAll("_", " ")}
-                      </span>
-                    </div>
-                    <p className="mt-1 text-[#44403c]">{a.reasoning_summary}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </aside>
+            </aside>
+          )}
         </div>
-      )}
+        );
+      })()}
     </AdminShell>
   );
 }
