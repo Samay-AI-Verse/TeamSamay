@@ -46,27 +46,35 @@ def ensure_staff_whatsapp_contact(session: Session, user: User) -> WhatsAppConta
     phone = _canonical_phone(user.phone_number)
     if len(phone) != 12 or not phone.startswith("91"):
         return None
-    contact = session.scalar(select(WhatsAppContact).where(WhatsAppContact.user_id == user.id))
-    if contact is None:
-        contact = session.scalar(select(WhatsAppContact).where(WhatsAppContact.phone_number == phone))
-    if contact is None:
-        contact = WhatsAppContact(
-            phone_number=phone,
-            user_id=user.id,
-            display_name=user.full_name,
-            onboarding_state="ACTIVE",
-            whatsapp_opted_in=True,
-        )
-        session.add(contact)
-        session.flush()
-    elif contact.user_id == user.id:
-        contact.phone_number = phone
-        contact.display_name = user.full_name
-        contact.whatsapp_opted_in = True
-        if contact.onboarding_state in {"CONSENT", "NAME"}:
-            contact.onboarding_state = "ACTIVE"
-        session.flush()
-    return contact
+    try:
+        with session.begin_nested():
+            contact = session.scalar(select(WhatsAppContact).where(WhatsAppContact.user_id == user.id))
+            phone_owner = session.scalar(select(WhatsAppContact).where(WhatsAppContact.phone_number == phone))
+            if contact is None:
+                if phone_owner is not None:
+                    # Reuse existing contact for WhatsApp delivery without stealing another user's link
+                    return phone_owner
+                contact = WhatsAppContact(
+                    phone_number=phone,
+                    user_id=user.id,
+                    display_name=user.full_name,
+                    onboarding_state="ACTIVE",
+                    whatsapp_opted_in=True,
+                )
+                session.add(contact)
+                session.flush()
+            else:
+                if phone_owner is None or phone_owner.id == contact.id:
+                    contact.phone_number = phone
+                contact.display_name = user.full_name
+                contact.whatsapp_opted_in = True
+                if contact.onboarding_state in {"CONSENT", "NAME"}:
+                    contact.onboarding_state = "ACTIVE"
+                session.flush()
+            return contact
+    except Exception as exc:
+        logger.warning("Skipping WhatsApp contact sync for user %s: %s", user.id, exc)
+        return None
 
 
 def queue_staff_whatsapp_message(

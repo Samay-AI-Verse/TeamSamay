@@ -692,17 +692,18 @@ def submit_grievance(
             try:
                 encoder = get_shared_encoder(settings)
                 sec_vec = encoder.encode_one(sec_desc)
-                session.add(
-                    GrievanceEmbedding(
-                        grievance_id=sec_grv.id,
-                        embedding=sec_vec,
-                        embedding_model=settings.embedding_model,
-                        content_for_embedding=sec_desc,
-                        broad_location_taluka=taluka,
-                        category_id=sec_cat.category_id,
+                with session.begin_nested():
+                    session.add(
+                        GrievanceEmbedding(
+                            grievance_id=sec_grv.id,
+                            embedding=sec_vec,
+                            embedding_model=settings.embedding_model,
+                            content_for_embedding=sec_desc,
+                            broad_location_taluka=taluka,
+                            category_id=sec_cat.category_id,
+                        )
                     )
-                )
-                session.flush()
+                    session.flush()
             except Exception as exc:
                 logger.warning("Skipping secondary issue embedding persistence (%s)", exc)
 
