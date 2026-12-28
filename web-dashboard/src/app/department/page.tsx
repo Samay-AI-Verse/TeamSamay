@@ -82,6 +82,9 @@ function OfficerRequest({
 }
 
 function OfficerRosterCard({ officer }: { officer: OfficerRosterItem }) {
+  const empId = (officer.employee_id || "").trim();
+  const showEmpId = Boolean(empId) && !/^n\/?a$/i.test(empId);
+
   return (
     <div className="rounded-2xl border border-[#e0d9cc] bg-white p-4 shadow-sm">
       <div className="flex items-start gap-3">
@@ -95,9 +98,14 @@ function OfficerRosterCard({ officer }: { officer: OfficerRosterItem }) {
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold text-[#161614]">{officer.full_name}</p>
           <p className="mt-0.5 truncate text-xs text-[#78716c]">{officer.email}</p>
+          {officer.phone_number && (
+            <p className="mt-0.5 text-xs font-medium text-emerald-700">
+              WhatsApp: +91 {officer.phone_number}
+            </p>
+          )}
           <p className="mt-1 text-xs text-[#57534e]">
             {officer.designation || "Duty Officer"}
-            {officer.employee_id ? ` · ${officer.employee_id}` : ""}
+            {showEmpId ? ` · ${empId}` : ""}
           </p>
         </div>
       </div>
@@ -179,6 +187,14 @@ export default function DepartmentDashboardPage() {
     enabled: !!user?.department_id,
     staleTime: 5 * 60 * 1000,
   });
+  const categoriesQ = useQuery({
+    queryKey: ["categories-list"],
+    queryFn: api.listCategories,
+    staleTime: 10 * 60 * 1000,
+  });
+  const categoryTitleMap = new Map(
+    (categoriesQ.data || []).map((c) => [c.category_id, c.subcategory])
+  );
   const deptName = deptQ.data?.find((d) => d.department_id === user?.department_id)?.department_name ?? null;
 
   const decision = useMutation({
@@ -623,8 +639,11 @@ export default function DepartmentDashboardPage() {
                         {item.status === "Pending Human Review" ? "Specialist Review" : item.status}
                       </span>
                     </div>
-                    <p className="mt-2 text-sm text-[#292524] line-clamp-2">
-                      {item.ai_summary || item.category_id}
+                    <p className="mt-2 font-semibold text-sm text-[#1c1917] line-clamp-2">
+                      {categoryTitleMap.get(item.category_id) ||
+                        (item.ai_summary && !item.ai_summary.startsWith("A citizen has reported")
+                          ? item.ai_summary
+                          : item.category_id)}
                     </p>
                     <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#78716c]">
                       {item.broad_location_taluka && (

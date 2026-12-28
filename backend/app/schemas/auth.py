@@ -82,6 +82,33 @@ class AccessDecisionRequest(BaseModel):
     decision: Literal["APPROVE", "REJECT"]
 
 
+class UpdateOfficialAccountRequest(OfficialVerificationFields):
+    full_name: str | None = Field(default=None, min_length=2, max_length=160)
+    phone_number: str | None = None
+    role: Literal["DEPARTMENT", "OFFICER"] | None = None
+    department_id: str | None = Field(default=None, max_length=16)
+    department_ids: list[str] | None = None
+    account_status: Literal["PENDING", "APPROVED", "REJECTED"] | None = None
+
+    @field_validator("phone_number")
+    @classmethod
+    def _clean_phone_opt(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        return normalize_indian_mobile(cleaned) if cleaned else None
+
+    @field_validator("full_name")
+    @classmethod
+    def _clean_name_opt(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        if len(cleaned) < 2:
+            raise ValueError("Please enter a valid full name.")
+        return cleaned
+
+
 class DepartmentOption(BaseModel):
     department_id: str
     department_name: str

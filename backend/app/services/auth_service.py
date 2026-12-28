@@ -28,6 +28,7 @@ from app.schemas.auth import (
     RegisterRequest,
     SwitchToCitizenRequest,
     TokenResponse,
+    UpdateOfficialAccountRequest,
     UserProfile,
 )
 from app.services.notification_service import ensure_staff_whatsapp_contact, queue_staff_whatsapp_message
@@ -37,25 +38,27 @@ _USER_DEPTS_TABLE_READY = False
 
 
 def _ensure_user_departments_table(session: Session) -> bool:
-    """Safely ensure user_departments exists without requiring a manual migration first."""
+    """Safely ensure user_departments exists inside a SAVEPOINT so outer tx never aborts."""
     global _USER_DEPTS_TABLE_READY
     if _USER_DEPTS_TABLE_READY:
         return True
     try:
-        session.execute(
-            text(
-                """
-                CREATE TABLE IF NOT EXISTS user_departments (
-                    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-                    department_id VARCHAR(16) NOT NULL REFERENCES departments(department_id) ON DELETE CASCADE,
-                    is_primary BOOLEAN NOT NULL DEFAULT FALSE,
-                    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-                    PRIMARY KEY (user_id, department_id)
+        with session.begin_nested():
+            exists = session.execute(text("SELECT to_regclass('public.user_departments')")).scalar()
+            if not exists:
+                session.execute(
+                    text(
+                        """
+                        CREATE TABLE IF NOT EXISTS user_departments (
+                            user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                            department_id VARCHAR(16) NOT NULL REFERENCES departments(department_id) ON DELETE CASCADE,
+                            is_primary BOOLEAN NOT NULL DEFAULT FALSE,
+                            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                            PRIMARY KEY (user_id, department_id)
+                        )
+                        """
+                    )
                 )
-                """
-            )
-        )
-        session.flush()
         _USER_DEPTS_TABLE_READY = True
         return True
     except Exception:
@@ -132,19 +135,107 @@ def _load_user_departments_map(
         return out
     if not _ensure_user_departments_table(session):
         return out
-    user_ids = [u.id for u in users]
-    rows = session.execute(
-        select(UserDepartment.user_id, UserDepartment.department_id, Department.department_name, UserDepartment.is_primary)
-        .join(Department, UserDepartment.department_id == Department.department_id)
-        .where(UserDepartment.user_id.in_(user_ids))
-        .order_by(UserDepartment.is_primary.desc(), Department.department_name.asc())
-    ).all()
-    for uid, did, dname, _ in rows:
-        ids, names = out.setdefault(uid, ([], []))
-        if did not in ids:
-            ids.append(did)
-            names.append(dname)
+    try:
+        user_ids = [u.id for u in users]
+        with session.begin_nested():
+            rows = session.execute(
+                select(UserDepartment.user_id, UserDepartment.department_id, Department.department_name, UserDepartment.is_primary)
+                .join(Department, UserDepartment.department_id == Department.department_id)
+                .where(UserDepartment.user_id.in_(user_ids))
+                .order_by(UserDepartment.is_primary.desc(), Department.department_name.asc())
+            ).all()
+        for uid, did, dname, _ in rows:
+            ids, names = out.setdefault(uid, ([], []))
+            if did not in ids:
+                ids.append(did)
+                names.append(dname)
+    except Exception:
+        return {}
     return out
+
+
+def update_official_account(
+    session: Session,
+    user_id: uuid.UUID,
+    req: UpdateOfficialAccountRequest,
+    actor: AuthenticatedUser,
+) -> OfficerRosterItem:
+    """Allow Admin (any official) or Department Head (own dept officers) to edit official details."""
+    account = session.get(User, user_id)
+    if account is None or account.role not in {"OFFICER", "DEPARTMENT"}:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Official account not found.")
+
+    if actor.role == "DEPARTMENT":
+        if account.role != "OFFICER" or account.department_id != actor.department_id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You can only edit officers in your own department.",
+            )
+    elif actor.role != "ADMIN":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized to edit official accounts.")
+
+    if req.full_name is not None:
+        account.full_name = req.full_name.strip()
+    if req.phone_number is not None:
+        account.phone_number = req.phone_number
+    if req.designation is not None:
+        account.designation = req.designation
+    if req.employee_id is not None:
+        account.employee_id = req.employee_id
+    if actor.role == "ADMIN":
+        if req.role is not None:
+            account.role = req.role
+        if req.account_status is not None:
+            account.account_status = req.account_status
+
+    if req.department_id is not None or req.department_ids is not None:
+        primary_code = (req.department_id or account.department_id or "").strip().upper()
+        resolved = _resolve_requested_departments(
+            session,
+            role=account.role,
+            primary_dept_id=primary_code,
+            extra_dept_ids=req.department_ids,
+        )
+        account.department_id = resolved[0].department_id
+        _sync_user_departments(session, account.id, resolved)
+
+    # Immediately sync WhatsApp contact with updated phone number & name
+    ensure_staff_whatsapp_contact(session, account)
+
+    session.add(
+        AuditLog(
+            actor=f"{actor.role}:{actor.email}",
+            actor_user_id=actor.id,
+            action_type="OFFICIAL_ACCOUNT_UPDATED",
+            affected_record=account.email,
+            reasoning_summary=f"Manual profile update saved for {account.full_name} ({account.role}, {account.department_id}).",
+        )
+    )
+    session.commit()
+    session.refresh(account)
+
+    dept = session.get(Department, account.department_id) if account.department_id else None
+    dept_map = _load_user_departments_map(session, [account])
+    extra_ids, extra_names = dept_map.get(account.id, ([], []))
+
+    active_cnt = session.scalar(
+        select(func.count(Grievance.id)).where(
+            Grievance.assigned_officer_id == account.id,
+            Grievance.status.notin_(("Resolved", "Closed")),
+        )
+    ) or 0
+    resolved_cnt = session.scalar(
+        select(func.count(Grievance.id)).where(
+            Grievance.assigned_officer_id == account.id,
+            Grievance.status.in_(("Resolved", "Closed")),
+        )
+    ) or 0
+
+    return OfficerRosterItem(
+        **_account_item(account, dept.department_name if dept else (account.department_id or ""), extra_ids, extra_names).model_dump(),
+        active_cases=int(active_cnt),
+        resolved_cases=int(resolved_cnt),
+    )
 
 DEMO_PERSONA_SPECS = {
     "CITIZEN": {

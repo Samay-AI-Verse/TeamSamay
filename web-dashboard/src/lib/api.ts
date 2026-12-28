@@ -330,6 +330,23 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify({ decision }),
     }),
+  updateOfficialAccount: (
+    id: string,
+    payload: {
+      full_name?: string;
+      phone_number?: string;
+      designation?: string;
+      employee_id?: string;
+      role?: "DEPARTMENT" | "OFFICER";
+      department_id?: string;
+      department_ids?: string[];
+      account_status?: "PENDING" | "APPROVED" | "REJECTED";
+    }
+  ) =>
+    apiFetch<OfficerRosterItem>(`/auth/users/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
   demoLogin: (demo_persona: "CITIZEN" | "OFFICER_PWD" | "OFFICER_WOMEN" | "ADMIN") =>
     apiFetch<TokenResponse>("/auth/demo-login", {
       method: "POST",

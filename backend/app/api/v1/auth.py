@@ -33,6 +33,7 @@ from app.schemas.auth import (
     RegisterRequest,
     SwitchToCitizenRequest,
     TokenResponse,
+    UpdateOfficialAccountRequest,
     UserProfile,
 )
 from app.services import auth_service
@@ -134,6 +135,16 @@ def decide_officer_request(
     actor: AuthenticatedUser = Depends(require_roles("DEPARTMENT", "ADMIN")),
 ) -> OfficialAccountItem:
     return auth_service.decide_officer_account(db, account_id, req, actor)
+
+
+@router.patch("/users/{account_id}", response_model=OfficerRosterItem)
+def update_official_user(
+    account_id: uuid.UUID,
+    req: UpdateOfficialAccountRequest,
+    db: Session = Depends(get_db),
+    actor: AuthenticatedUser = Depends(require_roles("DEPARTMENT", "ADMIN")),
+) -> OfficerRosterItem:
+    return auth_service.update_official_account(db, account_id, req, actor)
 
 
 @router.post("/login", response_model=TokenResponse)
