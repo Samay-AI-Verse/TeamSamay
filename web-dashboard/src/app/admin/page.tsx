@@ -306,6 +306,7 @@ function TotalComplaintsLineChart({
 export default function AdminOverviewPage() {
   const qc = useQueryClient();
   const [selectedDeptBar, setSelectedDeptBar] = useState<number>(0);
+  const [hoveredDeptBar, setHoveredDeptBar] = useState<number | null>(null);
 
   const overviewQ = useQuery({
     queryKey: ["admin-overview"],
@@ -489,13 +490,18 @@ export default function AdminOverviewPage() {
                   </Link>
                 </div>
 
-                <div className="mt-6 flex h-60 items-end justify-around gap-3 px-1 pt-9">
+                <div
+                  className="mt-6 flex h-60 items-end justify-around gap-3 px-1 pt-9"
+                  onMouseLeave={() => setHoveredDeptBar(null)}
+                >
                   {topDepts.map((d, idx) => {
                     const pct = Math.max(
                       d.open_count > 0 ? 12 : 4,
                       Math.round((d.open_count / maxOpen) * 100)
                     );
                     const isSel = idx === selectedDeptBar;
+                    const activeTooltipIdx = hoveredDeptBar !== null ? hoveredDeptBar : selectedDeptBar;
+                    const showTooltip = idx === activeTooltipIdx;
                     const shortName = d.department_name
                       .replace(/\s*Department\s*$/i, "")
                       .replace(/\s*Cell\s*$/i, "")
@@ -506,16 +512,15 @@ export default function AdminOverviewPage() {
                         suppressHydrationWarning
                         type="button"
                         title={`${d.department_name} — ${d.open_count} open`}
+                        onMouseEnter={() => setHoveredDeptBar(idx)}
                         onClick={() => setSelectedDeptBar(idx)}
                         className="group relative flex h-full flex-1 flex-col items-center justify-end gap-2 focus:outline-none"
                       >
-                        <span
-                          className={`pointer-events-none absolute -top-8 z-10 whitespace-nowrap rounded-full bg-[#1e1d1a] px-2.5 py-1 text-[10px] font-bold text-white shadow-sm transition-opacity ${
-                            isSel ? "opacity-100" : "opacity-0 group-hover:opacity-100"
-                          }`}
-                        >
-                          {shortName} · {d.open_count} open
-                        </span>
+                        {showTooltip && (
+                          <span className="pointer-events-none absolute -top-8 z-20 whitespace-nowrap rounded-full bg-[#1e1d1a] px-3 py-1 text-[10px] font-bold text-white shadow-md">
+                            {d.department_name} · {d.open_count} open
+                          </span>
+                        )}
                         <div className="flex h-full w-full max-w-[52px] items-end rounded-xl bg-[#f3efe8] p-0.5">
                           <div
                             className={`w-full rounded-[10px] transition-all duration-300 ${
@@ -528,7 +533,10 @@ export default function AdminOverviewPage() {
                             style={{ height: `${pct}%` }}
                           />
                         </div>
-                        <span className="line-clamp-2 min-h-[26px] w-full text-center text-[10px] font-medium leading-tight text-[#57534e]">
+                        <span
+                          title={d.department_name}
+                          className="line-clamp-2 min-h-[26px] w-full text-center text-[10px] font-medium leading-tight text-[#57534e]"
+                        >
                           {shortName}
                         </span>
                       </button>
