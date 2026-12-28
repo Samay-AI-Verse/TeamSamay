@@ -270,7 +270,12 @@ def queue_grievance_notifications(
 
     if citizen is not None:
         contact = _resolve_citizen_whatsapp_contact(session, citizen)
-        citizen_payload = {**base_payload, "name": citizen.full_name}
+        # Keep personal officer names private from citizen-facing WhatsApp messages.
+        citizen_payload = {
+            **base_payload,
+            "name": citizen.full_name,
+            "assigned_to": f"{department_name} Officer",
+        }
         if event == "submitted":
             if citizen.email_notifications_enabled and parseaddr(citizen.email)[1]:
                 _enqueue(
@@ -539,47 +544,100 @@ def _send_whatsapp(settings: BackendSettings, delivery: NotificationDelivery) ->
         if not template_name:
             if delivery.template_key == "staff_assignment":
                 prio = str(payload.get("priority", "MEDIUM")).upper()
-                header = (
-                    f"🚨 URGENT [{prio}] COMPLAINT ASSIGNED TO YOU"
-                    if prio == "CRITICAL"
-                    else (
-                        f"⚠️ [{prio}] New complaint assigned to you"
-                        if prio == "HIGH"
-                        else "📋 New complaint assigned to you on LokSetu"
+                action = str(payload.get("action", "ACCEPT")).upper()
+                action_token = str(payload.get("action_token", "")).strip()
+                tracking_code = str(payload.get("tracking_code", "")).strip()
+                department = str(payload.get("department", "your department")).strip()
+                is_department = action == "ACK"
+                if is_department:
+                    header = (
+                        f"🚨 URGENT [{prio}] New complaint for {department}"
+                        if prio == "CRITICAL"
+                        else (
+                            f"⚠️ [{prio}] New complaint received for {department}"
+                            if prio == "HIGH"
+                            else f"🏢 New complaint received for {department}"
+                        )
                     )
-                )
-                lines = [
-                    f"Hi {payload.get('name', 'Officer')},",
-                    header,
-                    "",
-                    f"*Tracking ID:* {payload.get('tracking_code', '')}",
-                    f"*Department:* {payload.get('department', '')}",
-                    f"*Priority:* {prio}",
-                    f"*Location:* {payload.get('location', '')}",
-                ]
+                    lines = [
+                        f"Hi {payload.get('name', 'Department Head')},",
+                        header,
+                        "",
+                        f"*Tracking ID:* {tracking_code}",
+                        f"*Assigned Officer:* {payload.get('assigned_to', department)}",
+                        f"*Priority:* {prio}",
+                        f"*Location:* {payload.get('location', '')}",
+                    ]
+                    btn_title = "Acknowledge"
+                    prompt_line = "Tap *Acknowledge* below to confirm receipt, or *Check Status* for live progress."
+                else:
+                    header = (
+                        f"🚨 URGENT [{prio}] COMPLAINT ASSIGNED TO YOU"
+                        if prio == "CRITICAL"
+                        else (
+                            f"⚠️ [{prio}] New complaint assigned to you"
+                            if prio == "HIGH"
+                            else "📋 New complaint assigned to you on LokSetu"
+                        )
+                    )
+                    lines = [
+                        f"Hi {payload.get('name', 'Officer')},",
+                        header,
+                        "",
+                        f"*Tracking ID:* {tracking_code}",
+                        f"*Department:* {department}",
+                        f"*Priority:* {prio}",
+                        f"*Location:* {payload.get('location', '')}",
+                    ]
+                    btn_title = "Accept Case"
+                    prompt_line = "Tap *Accept Case* below to take charge, or *Check Status* for live progress."
+
                 if payload.get("due_date"):
                     lines.append(f"*Due Date:* {payload.get('due_date')}")
                 if payload.get("summary"):
                     lines.append(f"*Issue:* {payload.get('summary')}")
-                lines.extend([
-                    "",
-                    f"Reply *{payload.get('action', 'ACCEPT')} {payload.get('action_token', '')}* to acknowledge, "
-                    "or open the LokSetu app.",
-                ])
-                body = {
-                    "messaging_product": "whatsapp",
-                    "to": delivery.recipient_address,
-                    "type": "text",
-                    "text": {"preview_url": False, "body": "\n".join(lines)[:4000]},
-                }
+                lines.extend(["", prompt_line])
+                text_body = "\n".join(lines)[:1024]
+                buttons = []
+                if action_token:
+                    buttons.append({"id": f"{action} {action_token}", "title": btn_title})
+                if tracking_code:
+                    buttons.append({"id": f"STATUS {tracking_code}", "title": "Check Status"})
+                else:
+                    buttons.append({"id": "STATUS", "title": "Check Status"})
+                clean_buttons = _normalize_buttons(buttons)
+                if clean_buttons and len(text_body) <= 1024:
+                    body = {
+                        "messaging_product": "whatsapp",
+                        "to": delivery.recipient_address,
+                        "type": "interactive",
+                        "interactive": {
+                            "type": "button",
+                            "body": {"text": text_body},
+                            "action": {
+                                "buttons": [
+                                    {"type": "reply", "reply": {"id": b["id"], "title": b["title"]}}
+                                    for b in clean_buttons
+                                ]
+                            },
+                        },
+                    }
+                else:
+                    body = {
+                        "messaging_product": "whatsapp",
+                        "to": delivery.recipient_address,
+                        "type": "text",
+                        "text": {"preview_url": False, "body": text_body[:4000]},
+                    }
             elif delivery.template_key == "citizen_submitted":
+                dept_label = str(payload.get("department", "Assigned Department")).strip()
                 lines = [
                     f"Namaste {payload.get('name', 'Citizen')},",
                     "✅ Your complaint has been registered on LokSetu!",
                     "",
                     f"*Tracking ID:* {payload.get('tracking_code', '')}",
-                    f"*Department:* {payload.get('department', '')}",
-                    f"*Assigned To:* {payload.get('assigned_to', '')}",
+                    f"*Department:* {dept_label}",
+                    f"*Assigned To:* {dept_label} Officer",
                     f"*Location:* {payload.get('location', '')}",
                     f"*Status:* {payload.get('status', 'Submitted')}",
                 ]

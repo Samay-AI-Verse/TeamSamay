@@ -702,9 +702,26 @@ def test_staff_contact_adopts_unlinked_phone_and_citizen_fallback_text(
     finally:
         db.close()
 
-    by_to = {p["to"]: p["text"]["body"] for p in sent_payloads}
-    assert "GRV-TEST-WATER" in by_to["919764096358"]
-    assert "Aamba Nager BK, Nanded" in by_to["919764096358"]
-    assert "registered" in by_to["919764096358"].lower()
-    assert "assigned to you" in by_to["918668536391"].lower()
-    assert "Aamba Nager BK, Nanded" in by_to["918378823581"]
+    by_to = {}
+    for p in sent_payloads:
+        if p["type"] == "interactive":
+            by_to[p["to"]] = (p["interactive"]["body"]["text"], p["interactive"]["action"]["buttons"])
+        else:
+            by_to[p["to"]] = (p["text"]["body"], [])
+
+    citizen_body, _ = by_to["919764096358"]
+    assert "GRV-TEST-WATER" in citizen_body
+    assert "Aamba Nager BK, Nanded" in citizen_body
+    assert "registered" in citizen_body.lower()
+    assert "Water Supply Department Officer" in citizen_body
+    assert "vedika jadhav" not in citizen_body.lower()
+
+    officer_body, officer_buttons = by_to["918668536391"]
+    assert "assigned to you" in officer_body.lower()
+    assert [b["reply"]["title"] for b in officer_buttons] == ["Accept Case", "Check Status"]
+
+    dept_body, dept_buttons = by_to["918378823581"]
+    assert "new complaint received for water supply department" in dept_body.lower()
+    assert "Aamba Nager BK, Nanded" in dept_body
+    assert [b["reply"]["title"] for b in dept_buttons] == ["Acknowledge", "Check Status"]
+    assert "reply ack " not in dept_body.lower()

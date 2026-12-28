@@ -167,6 +167,40 @@ def _citizen_status_label(status_value: str) -> str:
     return status_value
 
 
+_STAFF_STATUS_COMMAND = re.compile(r"^STATUS(?:\s+([A-Z0-9-]{4,32}))?$", re.IGNORECASE)
+
+
+def _staff_status_for_contact(session: Session, user: User, tracking_code: str | None) -> str:
+    stmt = select(Grievance)
+    if user.role == "OFFICER":
+        stmt = stmt.where(
+            (Grievance.assigned_officer_id == user.id)
+            | (Grievance.department_id == user.department_id)
+        )
+    else:
+        stmt = stmt.where(Grievance.department_id == user.department_id)
+    if tracking_code:
+        stmt = stmt.where(Grievance.tracking_code == tracking_code.upper())
+    grievances = list(
+        session.scalars(stmt.order_by(Grievance.updated_at.desc()).limit(5)).all()
+    )
+    if not grievances:
+        return "No matching complaint found for your department."
+    lines = []
+    for item in grievances:
+        due = item.due_at.strftime("%d %b %Y") if item.due_at else "N/A"
+        assignee = item.assigned_to_label or item.department_id
+        lines.append(
+            f"*{item.tracking_code}*\n"
+            f"• Status: {item.status}\n"
+            f"• Priority: {item.priority}\n"
+            f"• Location: {item.broad_location_locality}, {item.broad_location_taluka}\n"
+            f"• Assigned: {assignee}\n"
+            f"• Due: {due}"
+        )
+    return "\n\n".join(lines)
+
+
 def _status_for_contact(session: Session, user: User, tracking_code: str | None) -> str:
     stmt = select(Grievance).where(Grievance.citizen_id == user.id)
     if tracking_code:
@@ -487,9 +521,18 @@ def _handle_message(
         action_reply = _process_staff_action(session, event, contact, message)
         if action_reply is not None:
             return action_reply, None
+        staff_status_match = _STAFF_STATUS_COMMAND.fullmatch(message)
+        staff_track_match = _TRACK_COMMAND.fullmatch(message)
+        if staff_status_match is not None or staff_track_match is not None:
+            code = (
+                staff_status_match.group(1)
+                if staff_status_match and staff_status_match.group(1)
+                else (staff_track_match.group(1) if staff_track_match else None)
+            )
+            return _staff_status_for_contact(session, user, code), [{"id": "STATUS", "title": "Check Status"}]
         return (
-            "Staff WhatsApp is for assignment alerts only. Reply ACCEPT <code> or ACK <code> from an assignment message. Send STOP to opt out.",
-            None,
+            "Tap *Accept Case* / *Acknowledge* on an assignment alert, or tap *Check Status* to view live complaint status.",
+            [{"id": "STATUS", "title": "Check Status"}],
         )
     if user.role != "CITIZEN":
         return "This account cannot use the Citizen WhatsApp service. Please contact support.", None
@@ -559,15 +602,15 @@ def _handle_message(
     if response.submitted_grievance is not None:
         grievance = response.submitted_grievance.grievance
         contact.active_draft_id = None
-        assignee = grievance.assigned_to_label or grievance.department_id
+        dept_label = grievance.department_id
         friendly_status = _citizen_status_label(grievance.status)
         if grievance.status == "In Progress":
             return (
                 f"{transcript_prefix}"
                 f"Complaint submitted & auto-assigned! ✅\n"
                 f"Tracking ID: {grievance.tracking_code}\n"
-                f"Department: {grievance.department_id}\n"
-                f"Assigned to: {assignee}\n"
+                f"Department: {dept_label}\n"
+                f"Assigned to: {dept_label} Officer\n"
                 f"Status: {friendly_status}\n"
                 "Send STATUS any time to check progress.",
                 _BTN_MENU,
