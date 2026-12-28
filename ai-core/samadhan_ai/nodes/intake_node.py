@@ -256,7 +256,22 @@ class IntakeAgent:
         allowed_exts = {"flac", "mp3", "mp4", "mpeg", "mpga", "m4a", "ogg", "opus", "wav", "webm"}
         raw_name = (draft_input.audio_filename or "").strip()
         ext = raw_name.rsplit(".", 1)[-1].lower() if "." in raw_name else ""
-        filename = raw_name if ext in allowed_exts else "complaint.webm"
+        if ext == "aac":
+            filename = f"{raw_name.rsplit('.', 1)[0]}.m4a"
+        elif ext in allowed_exts:
+            filename = raw_name
+        else:
+            mime = (draft_input.audio_mime_type or "").lower()
+            if "ogg" in mime or "opus" in mime:
+                filename = "complaint.ogg"
+            elif "mp4" in mime or "m4a" in mime or "aac" in mime:
+                filename = "complaint.m4a"
+            elif "mpeg" in mime or "mp3" in mime:
+                filename = "complaint.mp3"
+            elif "wav" in mime:
+                filename = "complaint.wav"
+            else:
+                filename = "complaint.webm"
         import io
 
         audio_file = io.BytesIO(draft_input.audio_bytes)
