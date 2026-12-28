@@ -515,21 +515,22 @@ def submit_grievance(
         )
     )
 
-    # Store embedding for future duplicate/RAG queries (degrade cleanly if model load fails)
+    # Store embedding for future duplicate/RAG queries (degrade cleanly via savepoint if model/DB fails)
     try:
         encoder = get_shared_encoder(settings)
         vec = encoder.encode_one(extraction.normalized_text_en or extraction.original_text)
-        session.add(
-            GrievanceEmbedding(
-                grievance_id=grv.id,
-                embedding=vec,
-                embedding_model=settings.embedding_model,
-                content_for_embedding=extraction.normalized_text_en or extraction.original_text,
-                broad_location_taluka=taluka,
-                category_id=cat.category_id,
+        with session.begin_nested():
+            session.add(
+                GrievanceEmbedding(
+                    grievance_id=grv.id,
+                    embedding=vec,
+                    embedding_model=settings.embedding_model,
+                    content_for_embedding=extraction.normalized_text_en or extraction.original_text,
+                    broad_location_taluka=taluka,
+                    category_id=cat.category_id,
+                )
             )
-        )
-        session.flush()
+            session.flush()
     except Exception as exc:
         logger.warning("Skipping live embedding persistence (%s)", exc)
 
