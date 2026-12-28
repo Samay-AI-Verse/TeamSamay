@@ -21,6 +21,11 @@ import {
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { PriorityBadge, StatusBadge } from "@/components/Badges";
+import {
+  formatReasoningSummary,
+  formatTimelineActor,
+  formatTimelineTitle,
+} from "@/lib/format-timeline";
 import type { DepartmentRecord, GrievanceSummaryItem } from "@/types/api";
 
 const RESOLVED_STATUSES = new Set(["Resolved", "Closed"]);
@@ -84,59 +89,6 @@ function statusPillMeta(status: string, sensitive: boolean): { label: string; cl
     label: status || "Open",
     className: "border-[#d8d0c2] bg-[#f3efe8] text-[#57534e]",
   };
-}
-
-function formatTimelineTitle(actionType: string): string {
-  const key = (actionType || "").toUpperCase();
-  if (key.includes("HITL_APPROVE") || key.includes("APPROVE")) return "Approved for Action";
-  if (key.includes("HITL_GATE_PAUSED") || key.includes("GATE_PAUSED")) return "Sent for Officer Review";
-  if (key.includes("TRIAGE_AND_ROUTE") || key.includes("ROUTE")) return "Assigned to Department";
-  if (key.includes("REASSIGN")) return "Transferred to Department";
-  if (key.includes("ESCALAT")) return "Escalated for Priority Action";
-  if (key.includes("RESOLV")) return "Marked as Resolved";
-  if (key.includes("CLOSE")) return "Complaint Closed";
-  if (key.includes("REOPEN")) return "Reopened by Citizen";
-  if (key.includes("SUBMIT") || key.includes("CREATED")) return "Complaint Submitted";
-  if (key.includes("WORK_ORDER")) return "Action Order Created";
-  return actionType
-    .replaceAll("_", " ")
-    .toLowerCase()
-    .replace(/\b\w/g, (c) => c.toUpperCase());
-}
-
-function formatTimelineActor(actor: string): string {
-  const key = (actor || "").toUpperCase();
-  if (key === "AI_SYSTEM" || key === "SYSTEM") return "System";
-  if (key.includes("ADMIN")) return "District Admin";
-  if (key.includes("DEPARTMENT")) return "Department";
-  if (key.includes("OFFICER")) return "Officer";
-  if (key.includes("CITIZEN")) return "Citizen";
-  return "Update";
-}
-
-function formatReasoningSummary(raw: string): string {
-  const txt = (raw || "").trim();
-  if (!txt) return "";
-  // Hide raw internal gate flags, UUIDs, and technical debug strings from admin UI.
-  if (txt.includes("VECTOR_RAG_UNAVAILABLE") || txt.toLowerCase().includes("vector similarity check")) {
-    return "This complaint was queued for manual verification by an officer.";
-  }
-  if (/Gate=|AutoResolved=|Precedents=|Duplicates=/i.test(txt)) {
-    return "Complaint details were checked and routed to the concerned department.";
-  }
-  if (/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.test(txt)) {
-    return txt
-      .replace(/Officer\s+[0-9a-f-]{36}\s+executed\s+APPROVE\.?/i, "An officer reviewed and approved this complaint.")
-      .replace(/Officer\s+[0-9a-f-]{36}\s+executed\s+REASSIGN\.?/i, "An officer transferred this complaint to another department.")
-      .replace(/Officer\s+[0-9a-f-]{36}\s+executed\s+ESCALATE\.?/i, "An officer escalated this complaint for urgent action.")
-      .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, "")
-      .trim();
-  }
-  return txt
-    .replaceAll("HUMAN_VERIFICATION_RECOMMENDED", "Queued for officer review.")
-    .replaceAll("POLICY_SENSITIVE_HITL", "Sensitive complaint — sent for private officer review.")
-    .replaceAll("LOW_CONFIDENCE_HITL", "Queued for officer verification before routing.")
-    .replaceAll("DUPLICATE_CANDIDATE_FOUND", "Similar complaint found nearby — linked for review.");
 }
 
 function edgeStroke(status: string, sensitive: boolean) {
@@ -469,12 +421,13 @@ export function IncidentGraph({
     if (!el) return;
     const vw = el.clientWidth;
     if (selectedTaluka && selectedDeptId) {
-      // Shift view smoothly to reveal Complaints column without losing Departments
-      const targetZoom = Math.min(0.92, Math.max(0.65, Number(((vw - 64) / (COL4_X + COL4_W - COL2_X + 60)).toFixed(2))));
+      // Fit Taluka -> Department -> Complaints cleanly inside the viewport (no clipped right card!)
+      const spanW = COL4_X + COL4_W - COL2_X + 70;
+      const targetZoom = Math.min(0.86, Math.max(0.58, Number(((vw - 48) / spanW).toFixed(2))));
       setZoom(targetZoom);
       setPan(
         clampPan(
-          { x: Math.round(28 - COL2_X * targetZoom), y: Math.round(16 - Math.max(0, Math.min(deptStartY, compStartY) - 42) * targetZoom) },
+          { x: Math.round(24 - COL2_X * targetZoom), y: Math.round(16 - Math.max(0, Math.min(deptStartY, compStartY) - 42) * targetZoom) },
           targetZoom,
           worldW,
           worldH
@@ -805,7 +758,18 @@ export function IncidentGraph({
           <button
             suppressHydrationWarning
             type="button"
-            onClick={() => setDistrictExpanded((p) => !p)}
+            onClick={() => {
+              if (districtExpanded) {
+                // Collapsing District Hub cleanly collapses all child levels (no orphaned nodes/dangling lines!)
+                setDistrictExpanded(false);
+                setSelectedTaluka(null);
+                setSelectedDeptId(null);
+                setSelectedComplaint(null);
+                setSelectedDuplicateKey(null);
+              } else {
+                setDistrictExpanded(true);
+              }
+            }}
             style={{ left: `${COL1_X}px`, top: `${rootY}px`, width: `${COL1_W}px`, height: `${rootH}px` }}
             className="absolute rounded-2xl border border-[#cf6d39]/40 bg-[#24221f] p-4 text-left text-white shadow-xl transition hover:border-[#cf6d39]"
           >
