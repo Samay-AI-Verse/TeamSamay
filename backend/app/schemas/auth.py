@@ -105,6 +105,27 @@ class OfficerRosterItem(OfficialAccountItem):
     resolved_cases: int = 0
 
 
+class CreateOfficerRequest(OfficialVerificationFields):
+    full_name: str = Field(min_length=2, max_length=160)
+    email: EmailStr
+    password: str = Field(min_length=8, max_length=128)
+    phone_number: str
+    department_id: str | None = Field(default=None, max_length=16)
+
+    @field_validator("phone_number")
+    @classmethod
+    def _clean_phone(cls, value: str) -> str:
+        return normalize_indian_mobile(value)
+
+    @field_validator("full_name")
+    @classmethod
+    def _clean_full_name(cls, value: str) -> str:
+        cleaned = value.strip()
+        if len(cleaned) < 2:
+            raise ValueError("Please enter the officer's full name.")
+        return cleaned
+
+
 class LoginRequest(BaseModel):
     email: str = Field(min_length=3, max_length=180)
     password: str = Field(min_length=1, max_length=128)

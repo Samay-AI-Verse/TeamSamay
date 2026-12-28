@@ -79,7 +79,8 @@ def test_whatsapp_webhook_signature_and_duplicate_dedup(db_session_factory) -> N
             params={"hub.mode": "subscribe", "hub.verify_token": "test-verify-token", "hub.challenge": "ready"},
         )
         assert verify.status_code == 200
-        assert verify.text == '"ready"'
+        assert verify.headers["content-type"].startswith("text/plain")
+        assert verify.text == "ready"
 
         first = client.post(
             "/api/v1/integrations/whatsapp/webhook",
@@ -236,7 +237,7 @@ def test_whatsapp_link_code_requires_matching_phone_and_is_one_time(db_session_f
             db,
             wrong_phone_event,
             contact,
-            wrong_phone_event.message_body,
+            wrong_phone_event.message_body or "",
             settings,
         )
         assert wrong_result is not None
@@ -247,7 +248,7 @@ def test_whatsapp_link_code_requires_matching_phone_and_is_one_time(db_session_f
             db,
             wrong_code_event,
             contact,
-            wrong_code_event.message_body,
+            wrong_code_event.message_body or "",
             settings,
         )
         assert invalid_code_result is not None
@@ -258,7 +259,7 @@ def test_whatsapp_link_code_requires_matching_phone_and_is_one_time(db_session_f
             db,
             matching_phone_event,
             contact,
-            matching_phone_event.message_body,
+            matching_phone_event.message_body or "",
             settings,
         )
         assert result is not None and "securely linked" in result
@@ -270,7 +271,7 @@ def test_whatsapp_link_code_requires_matching_phone_and_is_one_time(db_session_f
             db,
             matching_phone_event,
             contact,
-            matching_phone_event.message_body,
+            matching_phone_event.message_body or "",
             settings,
         )
         assert replay is not None and "invalid or expired" in replay
@@ -318,7 +319,7 @@ def test_whatsapp_link_code_expires_and_locks_after_five_wrong_guesses(db_sessio
             db,
             expired_event,
             expired_contact,
-            expired_event.message_body,
+            expired_event.message_body or "",
             settings,
         )
         assert expired_response is not None and "invalid or expired" in expired_response
@@ -333,7 +334,7 @@ def test_whatsapp_link_code_expires_and_locks_after_five_wrong_guesses(db_sessio
             )
             db.add(event)
             db.flush()
-            _process_link_command(db, event, expired_contact, event.message_body, settings)
+            _process_link_command(db, event, expired_contact, event.message_body or "", settings)
             db.commit()
 
         assert challenge.failed_attempts == 5
@@ -409,7 +410,7 @@ def test_whatsapp_link_adopts_guest_drafts_without_losing_them(db_session_factor
         db.add_all([contact, challenge, event])
         db.flush()
 
-        response = _process_link_command(db, event, contact, event.message_body, settings)
+        response = _process_link_command(db, event, contact, event.message_body or "", settings)
         db.commit()
 
         assert response is not None and "securely linked" in response

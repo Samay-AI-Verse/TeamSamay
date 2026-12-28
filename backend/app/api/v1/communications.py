@@ -11,7 +11,8 @@ import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Query, Request, status
+from fastapi.responses import PlainTextResponse
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -172,13 +173,13 @@ def create_whatsapp_link_challenge(
     )
 
 
-@router.get("/integrations/whatsapp/webhook")
+@router.get("/integrations/whatsapp/webhook", response_class=PlainTextResponse)
 def verify_whatsapp_webhook(
     mode: str | None = Query(default=None, alias="hub.mode"),
     verify_token: str | None = Query(default=None, alias="hub.verify_token"),
     challenge: str | None = Query(default=None, alias="hub.challenge"),
     settings: BackendSettings = Depends(get_settings),
-) -> str:
+) -> PlainTextResponse:
     if not settings.whatsapp_verify_token:
         raise HTTPException(status_code=503, detail="WhatsApp webhook verification is not configured.")
     if (
@@ -188,7 +189,7 @@ def verify_whatsapp_webhook(
         or not hmac.compare_digest(verify_token, settings.whatsapp_verify_token)
     ):
         raise HTTPException(status_code=403, detail="Webhook verification failed.")
-    return challenge
+    return PlainTextResponse(content=challenge)
 
 
 def _message_content(message: dict[str, Any]) -> tuple[str | None, str]:
@@ -197,6 +198,13 @@ def _message_content(message: dict[str, Any]) -> tuple[str | None, str]:
         text = message.get("text")
         body = text.get("body") if isinstance(text, dict) else None
         return (str(body)[:4000] if body else None, message_type)
+    if message_type in ("audio", "voice"):
+        media = message.get(message_type)
+        if isinstance(media, dict) and media.get("id"):
+            media_id = str(media["id"]).strip()
+            mime_type = str(media.get("mime_type") or "audio/ogg").split(";", 1)[0].strip()
+            return (f"__WA_AUDIO__:{media_id}:{mime_type}", "audio")
+        return None, "audio"
     if message_type == "interactive":
         interactive = message.get("interactive")
         if isinstance(interactive, dict):
@@ -213,9 +221,26 @@ def _message_content(message: dict[str, Any]) -> tuple[str | None, str]:
     return None, message_type
 
 
+def _drain_pending_communications_bg(settings: BackendSettings) -> None:
+    """Process newly arrived WhatsApp webhooks immediately instead of waiting for the next poll."""
+    from app.core.database import init_db_session_factory
+    from app.services.notification_service import process_pending_communications
+
+    try:
+        session_factory = init_db_session_factory(settings.sync_database_url)
+        bg_session = session_factory()
+        try:
+            process_pending_communications(bg_session, settings)
+        finally:
+            bg_session.close()
+    except Exception:
+        logger.exception("Immediate WhatsApp background dispatch failed; scheduler will retry.")
+
+
 @router.post("/integrations/whatsapp/webhook")
 async def receive_whatsapp_webhook(
     request: Request,
+    background_tasks: BackgroundTasks,
     signature: str | None = Header(default=None, alias="X-Hub-Signature-256"),
     session: Session = Depends(get_db),
     settings: BackendSettings = Depends(get_settings),
@@ -290,4 +315,6 @@ async def receive_whatsapp_webhook(
                 accepted += 1
 
     session.commit()
+    if accepted > 0:
+        background_tasks.add_task(_drain_pending_communications_bg, settings)
     return {"status": "accepted", "queued": str(accepted)}

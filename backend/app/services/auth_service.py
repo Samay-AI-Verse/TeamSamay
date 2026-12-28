@@ -17,6 +17,7 @@ from app.core.security import (
 )
 from app.schemas.auth import (
     AccessDecisionRequest,
+    CreateOfficerRequest,
     DepartmentOption,
     LoginRequest,
     OfficialAccountItem,
@@ -233,25 +234,31 @@ def list_department_officers(session: Session, department_id: str | None = None)
         stmt = stmt.where(User.department_id == department_id)
     rows = session.execute(stmt.order_by(User.department_id.asc(), User.full_name.asc())).all()
 
+    officer_ids = [user.id for user, _ in rows]
+    counts_by_officer: dict[uuid.UUID, list[int]] = {}
+    if officer_ids:
+        agg_rows = session.execute(
+            select(Grievance.assigned_officer_id, Grievance.status, func.count(Grievance.id))
+            .where(Grievance.assigned_officer_id.in_(officer_ids))
+            .group_by(Grievance.assigned_officer_id, Grievance.status)
+        ).all()
+        for off_id, grv_status, cnt in agg_rows:
+            if off_id is None:
+                continue
+            bucket = counts_by_officer.setdefault(off_id, [0, 0])  # [active, resolved]
+            if grv_status in ("Resolved", "Closed"):
+                bucket[1] += int(cnt)
+            else:
+                bucket[0] += int(cnt)
+
     roster: list[OfficerRosterItem] = []
     for user, department_name in rows:
-        active_cases = session.scalar(
-            select(func.count(Grievance.id)).where(
-                Grievance.assigned_officer_id == user.id,
-                Grievance.status.notin_(("Resolved", "Closed")),
-            )
-        ) or 0
-        resolved_cases = session.scalar(
-            select(func.count(Grievance.id)).where(
-                Grievance.assigned_officer_id == user.id,
-                Grievance.status.in_(("Resolved", "Closed")),
-            )
-        ) or 0
+        active_cases, resolved_cases = counts_by_officer.get(user.id, [0, 0])
         roster.append(
             OfficerRosterItem(
                 **_account_item(user, department_name).model_dump(),
-                active_cases=int(active_cases),
-                resolved_cases=int(resolved_cases),
+                active_cases=active_cases,
+                resolved_cases=resolved_cases,
             )
         )
     return roster
@@ -333,6 +340,82 @@ def decide_officer_account(
     session.commit()
     session.refresh(account)
     return _account_item(account, department.department_name)
+
+
+def create_approved_officer(
+    session: Session,
+    req: CreateOfficerRequest,
+    actor: AuthenticatedUser,
+) -> OfficerRosterItem:
+    """Directly add an APPROVED field officer from Department or Admin dashboard with WhatsApp opt-in."""
+    if actor.role == "DEPARTMENT":
+        target_dept_id = (actor.department_id or "").strip().upper()
+    else:
+        target_dept_id = (req.department_id or actor.department_id or "").strip().upper()
+    if not target_dept_id:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Department ID is required to add an officer.",
+        )
+    department = session.get(Department, target_dept_id)
+    if department is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Selected department was not found.")
+
+    email = str(req.email).strip().lower()
+    if session.scalar(select(User).where(User.email == email)) is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An account with this email already exists.",
+        )
+
+    officer = User(
+        email=email,
+        password_hash=hash_password(req.password),
+        full_name=req.full_name.strip(),
+        phone_number=req.phone_number,
+        designation=req.designation,
+        employee_id=req.employee_id,
+        role="OFFICER",
+        department_id=department.department_id,
+        preferred_language="en",
+        account_status="APPROVED",
+        is_demo_account=False,
+        email_notifications_enabled=True,
+    )
+    session.add(officer)
+    session.flush()
+
+    ensure_staff_whatsapp_contact(session, officer)
+    queue_staff_whatsapp_message(
+        session,
+        user=officer,
+        event_key=f"officer-added:{officer.id}",
+        text=(
+            f"Hi Officer {officer.full_name},\n\n"
+            f"Your SamadhanSetu Officer account for {department.department_name} ({department.department_id}) "
+            "has been created and activated! You will receive WhatsApp assignment alerts here whenever a "
+            "complaint is auto-assigned to you."
+        ),
+    )
+    session.add(
+        AuditLog(
+            actor="HUMAN_ADMIN" if actor.role == "ADMIN" else "DEPARTMENT",
+            actor_user_id=actor.id,
+            action_type="OFFICER_CREATED_DIRECTLY",
+            affected_record=officer.email,
+            reasoning_summary=(
+                f"{actor.email} added approved officer {officer.full_name} to department {department.department_id} "
+                f"(WhatsApp alert queued for +91 {officer.phone_number})."
+            ),
+        )
+    )
+    session.commit()
+    session.refresh(officer)
+    return OfficerRosterItem(
+        **_account_item(officer, department.department_name).model_dump(),
+        active_cases=0,
+        resolved_cases=0,
+    )
 
 
 def _set_account_decision(

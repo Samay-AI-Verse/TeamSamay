@@ -160,6 +160,13 @@ def _recover_previous_reply(session: Session, contact: WhatsAppContact) -> str:
     return "Your last message was already received. Send another message to continue."
 
 
+def _citizen_status_label(status_value: str) -> str:
+    """Keep citizen-facing WhatsApp messages clean and autonomous (never show internal HITL jargon)."""
+    if status_value == "Pending Human Review":
+        return "Prioritized for Specialist Verification"
+    return status_value
+
+
 def _status_for_contact(session: Session, user: User, tracking_code: str | None) -> str:
     stmt = select(Grievance).where(Grievance.citizen_id == user.id)
     if tracking_code:
@@ -170,7 +177,7 @@ def _status_for_contact(session: Session, user: User, tracking_code: str | None)
     if not grievances:
         return "No matching complaint was found for this WhatsApp number. Check the tracking code or send a new complaint."
     return "\n".join(
-        f"{item.tracking_code}: {item.status} | {item.department_id} | due {item.due_at.date().isoformat()}"
+        f"{item.tracking_code}: {_citizen_status_label(item.status)} | {item.department_id} | due {item.due_at.date().isoformat()}"
         for item in grievances
     )
 
@@ -343,6 +350,69 @@ _BTN_REVIEW = [
 ]
 
 
+_WA_AUDIO_PREFIX = "__WA_AUDIO__:"
+_MAX_WA_AUDIO_BYTES = 10 * 1024 * 1024
+_MIME_TO_EXT = {
+    "audio/ogg": "ogg",
+    "audio/opus": "opus",
+    "audio/mp4": "m4a",
+    "audio/m4a": "m4a",
+    "audio/aac": "m4a",
+    "audio/mpeg": "mp3",
+    "audio/mp3": "mp3",
+    "audio/wav": "wav",
+    "audio/x-wav": "wav",
+    "audio/webm": "webm",
+    "audio/flac": "flac",
+}
+
+
+def _parse_whatsapp_audio_marker(message: str) -> tuple[str, str] | None:
+    if not message.startswith(_WA_AUDIO_PREFIX):
+        return None
+    parts = message[len(_WA_AUDIO_PREFIX):].split(":", 1)
+    media_id = parts[0].strip()
+    if not media_id or not re.fullmatch(r"[A-Za-z0-9_-]{4,128}", media_id):
+        return None
+    mime_type = (parts[1].strip() if len(parts) > 1 else "audio/ogg") or "audio/ogg"
+    return media_id, mime_type
+
+
+def _download_whatsapp_media(
+    media_id: str,
+    mime_type: str,
+    settings: BackendSettings,
+) -> tuple[bytes, str, str] | None:
+    """Download an inbound WhatsApp voice note via Meta Graph API."""
+    if not settings.whatsapp_access_token:
+        logger.warning("Cannot download WhatsApp audio %s: WHATSAPP_ACCESS_TOKEN missing.", media_id)
+        return None
+    import httpx
+
+    headers = {"Authorization": f"Bearer {settings.whatsapp_access_token}"}
+    meta_url = f"https://graph.facebook.com/{settings.whatsapp_graph_api_version}/{media_id}"
+    try:
+        with httpx.Client(timeout=20.0) as client:
+            meta_resp = client.get(meta_url, headers=headers)
+            meta_resp.raise_for_status()
+            meta_data = meta_resp.json()
+            media_url = meta_data.get("url")
+            if not media_url:
+                return None
+            resolved_mime = str(meta_data.get("mime_type") or mime_type).split(";", 1)[0].strip().lower()
+            audio_resp = client.get(media_url, headers=headers)
+            audio_resp.raise_for_status()
+            content = audio_resp.content
+            if not content or len(content) > _MAX_WA_AUDIO_BYTES:
+                logger.warning("WhatsApp audio %s invalid size: %d bytes", media_id, len(content))
+                return None
+            ext = _MIME_TO_EXT.get(resolved_mime, "ogg")
+            return content, f"whatsapp_voice.{ext}", resolved_mime
+    except Exception:
+        logger.exception("Failed to download WhatsApp media %s", media_id)
+        return None
+
+
 def _handle_message(
     session: Session,
     event: WhatsAppInboundEvent,
@@ -361,10 +431,22 @@ def _handle_message(
         contact.onboarding_state = "OPTED_OUT"
         return "WhatsApp messages are turned off. Send AGREE any time to opt in again.", _BTN_OPTIN
     if upper in {"HELP", "MENU"}:
+        if contact.whatsapp_opted_in and contact.user_id is not None:
+            name = contact.display_name or "Citizen"
+            return (
+                f"Namaste {name}! 👋 Here is how I can help you:\n"
+                "• Describe any civic issue (e.g. water, road, electricity) + area to file a complaint.\n"
+                "• Send *STATUS* to view your complaints.\n"
+                "• Send *TRACK <ID>* for details of a specific complaint.\n"
+                "• Send *CANCEL* to cancel your current draft.\n"
+                "• Send *STOP* to turn off WhatsApp messages.",
+                _BTN_MENU,
+            )
         return (
-            "SamadhanSetu: send AGREE to enable this WhatsApp service. Then share your name and describe "
-            "the issue. Send STATUS or TRACK <tracking-code> for your own complaint updates. Send STOP to opt out.",
-            _BTN_MENU if contact.whatsapp_opted_in else _BTN_OPTIN,
+            "Welcome to SamadhanSetu! 👋\n"
+            "Tap *AGREE* to enable WhatsApp grievance filing & status updates.\n"
+            "Send *STOP* anytime to opt out.",
+            _BTN_OPTIN,
         )
     if contact.onboarding_state == "BLOCKED":
         return (
@@ -422,26 +504,71 @@ def _handle_message(
             contact.active_draft_id = None
         return "Draft cancelled. Send a new message whenever you want to report an issue.", _BTN_MENU
     if not message:
-        return "Send a text description of the civic issue. Send STATUS to track a complaint.", _BTN_MENU
+        return "Send a text description or voice note of the civic issue. Send STATUS to track a complaint.", _BTN_MENU
+
+    audio_bytes: bytes | None = None
+    audio_filename: str | None = None
+    audio_mime_type: str | None = None
+    raw_text_for_intake: str | None = message
+    audio_marker = _parse_whatsapp_audio_marker(message) if event.message_type == "audio" or message.startswith(_WA_AUDIO_PREFIX) else None
+    if audio_marker is not None:
+        media_id, marker_mime = audio_marker
+        downloaded = _download_whatsapp_media(media_id, marker_mime, settings)
+        if downloaded is None:
+            return (
+                "Could not process that voice note right now. Please try recording again or send a text message describing the issue.",
+                _BTN_MENU,
+            )
+        audio_bytes, audio_filename, audio_mime_type = downloaded
+        raw_text_for_intake = None
 
     response = grievance_service.create_intake_draft(
         session=session,
         actor=_actor(user),
         settings=settings,
-        raw_text=message,
-        audio_bytes=None,
-        audio_filename=None,
-        audio_mime_type=None,
+        raw_text=raw_text_for_intake,
+        audio_bytes=audio_bytes,
+        audio_filename=audio_filename,
+        audio_mime_type=audio_mime_type,
         language_hint=None,
         draft_id=contact.active_draft_id,
     )
     contact.active_draft_id = response.draft_id
+    transcript_prefix = ""
+    if audio_bytes is not None:
+        heard = (response.extraction.original_text or "").splitlines()[-1].strip()
+        if heard and not heard.startswith("[Audio transcription unavailable"):
+            transcript_prefix = f"Voice note heard: \"{heard}\"\n\n"
     if response.submitted_grievance is not None:
         grievance = response.submitted_grievance.grievance
         contact.active_draft_id = response.draft_id
+        assignee = grievance.assigned_to_label or grievance.department_id
+        friendly_status = _citizen_status_label(grievance.status)
+        if grievance.status == "In Progress":
+            return (
+                f"{transcript_prefix}"
+                f"Complaint submitted & auto-assigned! ✅\n"
+                f"Tracking ID: {grievance.tracking_code}\n"
+                f"Department: {grievance.department_id}\n"
+                f"Assigned to: {assignee}\n"
+                f"Status: {friendly_status}\n"
+                "Send STATUS any time to check progress.",
+                _BTN_MENU,
+            )
+        if grievance.status == "Resolved":
+            return (
+                f"{transcript_prefix}"
+                f"Complaint submitted & resolved! ✅\n"
+                f"Tracking ID: {grievance.tracking_code}\n"
+                f"Department: {grievance.department_id}\n"
+                "Send STATUS any time to view details or dispute if needed.",
+                _BTN_MENU,
+            )
         return (
+            f"{transcript_prefix}"
             f"Complaint submitted successfully. Tracking ID: {grievance.tracking_code}. "
-            f"Status: {grievance.status}. Send STATUS any time to check progress.",
+            f"Status: {friendly_status}. Assigned Department: {grievance.department_id}. "
+            "Send STATUS any time to check progress.",
             _BTN_MENU,
         )
     extraction = response.extraction
@@ -451,9 +578,12 @@ def _handle_message(
         else _BTN_DRAFT
     )
     return (
-        extraction.assistant_reply_localized
-        or extraction.confirmation_prompt_localized
-        or "Please share a little more detail so I can prepare your complaint.",
+        f"{transcript_prefix}"
+        + (
+            extraction.assistant_reply_localized
+            or extraction.confirmation_prompt_localized
+            or "Please share a little more detail so I can prepare your complaint."
+        ),
         reply_buttons,
     )
 

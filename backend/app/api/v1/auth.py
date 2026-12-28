@@ -15,6 +15,7 @@ from app.core.database import get_db
 from app.core.security import AuthenticatedUser, get_current_user, require_roles
 from app.schemas.auth import (
     AccessDecisionRequest,
+    CreateOfficerRequest,
     DemoLoginRequest,
     DepartmentOption,
     GoogleLinkStatusResponse,
@@ -114,6 +115,15 @@ def department_officers(
             detail="Department access is not configured.",
         )
     return auth_service.list_department_officers(db, actor.department_id)
+
+
+@router.post("/officers", response_model=OfficerRosterItem, status_code=201)
+def create_officer(
+    req: CreateOfficerRequest,
+    db: Session = Depends(get_db),
+    actor: AuthenticatedUser = Depends(require_roles("DEPARTMENT", "ADMIN")),
+) -> OfficerRosterItem:
+    return auth_service.create_approved_officer(db, req, actor)
 
 
 @router.patch("/officer-requests/{account_id}", response_model=OfficialAccountItem)
