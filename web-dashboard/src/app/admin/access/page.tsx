@@ -33,9 +33,23 @@ function RequestCard({
               {request.employee_id ? ` · Employee ID: ${request.employee_id}` : ""}
             </p>
           )}
-          <p className="mt-2 text-xs font-medium text-[#57534e]">
-            {request.department_name} <span className="font-mono">({request.department_id})</span>
-          </p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {(request.department_names && request.department_names.length > 0
+              ? request.department_names.map((name, idx) => ({
+                  id: request.department_ids?.[idx] || request.department_id,
+                  name,
+                }))
+              : [{ id: request.department_id, name: request.department_name }]
+            ).map((d) => (
+              <span
+                key={`${d.id}-${d.name}`}
+                className="inline-flex items-center gap-1 rounded-full border border-[#dfd7c8] bg-white px-2.5 py-0.5 text-[11px] font-medium text-[#44403c]"
+              >
+                <Building2 className="h-3 w-3 text-[#cf6d39]" />
+                {d.name} <span className="font-mono text-[10px] text-[#78716c]">({d.id})</span>
+              </span>
+            ))}
+          </div>
         </div>
         <span
           className={`rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide ${
@@ -81,10 +95,25 @@ function RosterCard({ officer }: { officer: OfficerRosterItem }) {
               <Phone className="h-3 w-3" /> +91 {officer.phone_number}
             </p>
           )}
-          <p className="mt-1 text-xs text-[#57534e]">
-            {officer.department_name} <span className="font-mono">({officer.department_id})</span>
-            {officer.employee_id ? ` · ${officer.employee_id}` : ""}
-          </p>
+          <div className="mt-1.5 flex flex-wrap gap-1">
+            {(officer.department_names && officer.department_names.length > 0
+              ? officer.department_names.map((name, idx) => ({
+                  id: officer.department_ids?.[idx] || officer.department_id,
+                  name,
+                }))
+              : [{ id: officer.department_id, name: officer.department_name }]
+            ).map((d) => (
+              <span
+                key={`${d.id}-${d.name}`}
+                className="inline-flex items-center gap-1 rounded-full bg-[#f3efe8] px-2 py-0.5 text-[10px] font-medium text-[#44403c]"
+              >
+                {d.name} <span className="font-mono text-[#78716c]">({d.id})</span>
+              </span>
+            ))}
+            {officer.employee_id && (
+              <span className="text-[10px] text-[#78716c]">· {officer.employee_id}</span>
+            )}
+          </div>
         </div>
         <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-800">
           <BadgeCheck className="h-3 w-3" /> Active
