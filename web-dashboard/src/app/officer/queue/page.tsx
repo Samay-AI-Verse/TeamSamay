@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useMemo, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -8,10 +8,13 @@ import {
   AlertTriangle,
   ArrowRight,
   Building2,
+  CheckCheck,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
   ExternalLink,
+  FolderOpen,
   GitBranch,
   RotateCcw,
   Search,
@@ -52,6 +55,28 @@ const STATUS_TABS = [
 ];
 
 const PAGE_SIZE = 20;
+const SEEN_TICKETS_STORAGE_KEY = "samadhan_seen_ticket_ids_v1";
+
+function loadSeenIds(): Set<string> {
+  if (typeof window === "undefined") return new Set();
+  try {
+    const raw = window.localStorage.getItem(SEEN_TICKETS_STORAGE_KEY);
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? new Set(parsed.map(String)) : new Set();
+  } catch {
+    return new Set();
+  }
+}
+
+function saveSeenIds(ids: Set<string>): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(SEEN_TICKETS_STORAGE_KEY, JSON.stringify([...ids]));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
 
 function formatSlaLabel(dueIso: string, status: string, nowMs: number) {
   if (RESOLVED_STATUSES.has(status)) {
@@ -96,6 +121,40 @@ function AllComplaintsContent() {
   const [reassignReason, setReassignReason] = useState("");
   const [drawerMsg, setDrawerMsg] = useState<string | null>(null);
   const [drawerErr, setDrawerErr] = useState<string | null>(null);
+  const [seenIds, setSeenIds] = useState<Set<string>>(() => new Set());
+  const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(() => new Set());
+
+  useEffect(() => {
+    setSeenIds(loadSeenIds());
+  }, []);
+
+  const markTicketSeen = (id: string) => {
+    setSeenIds((prev) => {
+      if (prev.has(id)) return prev;
+      const next = new Set(prev);
+      next.add(id);
+      saveSeenIds(next);
+      return next;
+    });
+  };
+
+  const markAllSeen = (rows: GrievanceSummaryItem[]) => {
+    setSeenIds((prev) => {
+      const next = new Set(prev);
+      for (const r of rows) next.add(r.id);
+      saveSeenIds(next);
+      return next;
+    });
+  };
+
+  const toggleGroup = (key: string) => {
+    setCollapsedGroups((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
 
   const listQ = useQuery({
     queryKey: ["grievances-list", 200],
@@ -656,71 +715,210 @@ function AllComplaintsContent() {
                     </td>
                   </tr>
                 )}
-                {pageRows.map((g) => {
-                  const sla = formatSlaLabel(g.due_at, g.status, nowMs);
-                  const isNew =
-                    !RESOLVED_STATUSES.has(g.status) &&
-                    nowMs - new Date(g.created_at).getTime() < 24 * 3_600_000;
-                  return (
-                    <tr
-                      key={g.id}
-                      onClick={() => {
-                        setSelectedId(g.id);
-                        setShowRawMessage(false);
-                        setOverrideDept(g.department_id);
-                        setDrawerMsg(null);
-                        setDrawerErr(null);
-                      }}
-                      className="cursor-pointer transition hover:bg-[#fdf9f4]"
-                    >
-                      <td className="whitespace-nowrap px-2.5 py-2.5">
-                        <div className="flex items-center gap-1">
-                          <span className="font-mono text-[11px] font-bold text-[#161614]">
-                            {g.tracking_code}
-                          </span>
-                          {(g.sensitive || g.identity_hiding) && (
-                            <ShieldAlert className="h-3.5 w-3.5 text-rose-600" />
-                          )}
-                        </div>
-                      </td>
-                      <td className="max-w-[165px] truncate px-2.5 py-2.5 font-medium text-[#1c1917]" title={g.ai_summary || g.category_id}>
-                        {g.ai_summary || g.category_id}
-                      </td>
-                      <td className="whitespace-nowrap px-2.5 py-2.5 text-[#57534e]">
-                        {g.broad_location_taluka}
-                      </td>
-                      <td className="max-w-[125px] truncate px-2.5 py-2.5 text-[#44403c]" title={deptNameMap.get(g.department_id) || g.department_id}>
-                        {(deptNameMap.get(g.department_id) || g.department_id).replace(/\s*Department\s*$/i, "")}
-                      </td>
-                      <td className="whitespace-nowrap px-2.5 py-2.5">
-                        <PriorityBadge priority={g.priority} />
-                      </td>
-                      <td className="whitespace-nowrap px-2.5 py-2.5">
-                        <span className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold ${sla.cls}`}>
-                          {sla.text}
-                        </span>
-                      </td>
-                      <td className="whitespace-nowrap px-2.5 py-2.5">
-                        <StatusBadge status={g.status} />
-                      </td>
-                      <td className="whitespace-nowrap px-2.5 py-2.5 text-right">
-                        <button
-                          suppressHydrationWarning
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setSelectedId(g.id);
-                            setShowRawMessage(false);
-                            setOverrideDept(g.department_id);
-                          }}
-                          className="inline-flex items-center gap-1 rounded-full border border-[#d6cfc2] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#24221f] hover:border-[#cf6d39] hover:text-[#cf6d39]"
+                {(() => {
+                  const groupedEntries: Array<
+                    | { kind: "single"; item: GrievanceSummaryItem }
+                    | { kind: "group"; key: string; citizen: string; taluka: string; items: GrievanceSummaryItem[] }
+                  > = [];
+                  const bucketByKey = new Map<string, GrievanceSummaryItem[]>();
+                  const bucketOrder: string[] = [];
+
+                  for (const g of pageRows) {
+                    const citizen = (g.citizen_display_name || "Citizen").trim();
+                    const taluka = (g.broad_location_taluka || "").trim();
+                    const key = `${citizen.toLowerCase()}::${taluka.toLowerCase()}`;
+                    if (!bucketByKey.has(key)) {
+                      bucketByKey.set(key, []);
+                      bucketOrder.push(key);
+                    }
+                    bucketByKey.get(key)!.push(g);
+                  }
+
+                  for (const key of bucketOrder) {
+                    const items = bucketByKey.get(key)!;
+                    if (items.length >= 2) {
+                      groupedEntries.push({
+                        kind: "group",
+                        key,
+                        citizen: items[0].citizen_display_name || "Citizen",
+                        taluka: items[0].broad_location_taluka || "",
+                        items,
+                      });
+                    } else {
+                      groupedEntries.push({ kind: "single", item: items[0] });
+                    }
+                  }
+
+                  const renderTicketRow = (
+                    g: GrievanceSummaryItem,
+                    nested = false,
+                    isLastChild = false
+                  ) => {
+                    const sla = formatSlaLabel(g.due_at, g.status, nowMs);
+                    const isNew =
+                      !RESOLVED_STATUSES.has(g.status) &&
+                      !seenIds.has(g.id) &&
+                      nowMs - new Date(g.created_at).getTime() < 24 * 3_600_000;
+                    const deptShort = (deptNameMap.get(g.department_id) || g.department_id).replace(
+                      /\s*Department\s*$/i,
+                      ""
+                    );
+
+                    const openTicket = () => {
+                      markTicketSeen(g.id);
+                      setSelectedId(g.id);
+                      setShowRawMessage(false);
+                      setOverrideDept(g.department_id);
+                      setDrawerMsg(null);
+                      setDrawerErr(null);
+                    };
+
+                    return (
+                      <tr
+                        key={g.id}
+                        onClick={openTicket}
+                        className={`cursor-pointer transition hover:bg-[#fdf9f4] ${
+                          nested ? "bg-[#faf8f4]/70" : ""
+                        }`}
+                      >
+                        <td className="whitespace-nowrap px-2.5 py-2.5">
+                          <div className={`flex items-center gap-1.5 ${nested ? "pl-5 relative" : ""}`}>
+                            {nested && (
+                              <span
+                                aria-hidden="true"
+                                className={`pointer-events-none absolute left-2 top-0 w-3 border-l border-[#d6cfc2] ${
+                                  isLastChild ? "h-1/2 rounded-bl border-b" : "h-full"
+                                }`}
+                              />
+                            )}
+                            {nested && !isLastChild && (
+                              <span
+                                aria-hidden="true"
+                                className="pointer-events-none absolute left-2 top-1/2 w-3 border-b border-[#d6cfc2]"
+                              />
+                            )}
+                            <span className="font-mono text-[11px] font-bold text-[#161614]">
+                              {g.tracking_code}
+                            </span>
+                            {isNew && (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-emerald-800">
+                                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                                NEW
+                              </span>
+                            )}
+                            {(g.sensitive || g.identity_hiding) && (
+                              <ShieldAlert className="h-3.5 w-3.5 text-rose-600" />
+                            )}
+                          </div>
+                        </td>
+                        <td
+                          className="max-w-[165px] truncate px-2.5 py-2.5 font-medium text-[#1c1917]"
+                          title={g.ai_summary || g.category_id}
                         >
-                          Open <ArrowRight className="h-3 w-3" />
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
+                          {g.ai_summary || g.category_id}
+                        </td>
+                        <td className="whitespace-nowrap px-2.5 py-2.5 text-[#57534e]">
+                          {g.broad_location_taluka}
+                        </td>
+                        <td
+                          className="max-w-[125px] truncate px-2.5 py-2.5 text-[#44403c]"
+                          title={deptNameMap.get(g.department_id) || g.department_id}
+                        >
+                          {deptShort}
+                        </td>
+                        <td className="whitespace-nowrap px-2.5 py-2.5">
+                          <PriorityBadge priority={g.priority} />
+                        </td>
+                        <td className="whitespace-nowrap px-2.5 py-2.5">
+                          <span className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold ${sla.cls}`}>
+                            {sla.text}
+                          </span>
+                        </td>
+                        <td className="whitespace-nowrap px-2.5 py-2.5">
+                          <StatusBadge status={g.status} />
+                        </td>
+                        <td className="whitespace-nowrap px-2.5 py-2.5 text-right">
+                          <button
+                            suppressHydrationWarning
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openTicket();
+                            }}
+                            className="inline-flex items-center gap-1 rounded-full border border-[#d6cfc2] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#24221f] hover:border-[#cf6d39] hover:text-[#cf6d39]"
+                          >
+                            Open <ArrowRight className="h-3 w-3" />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  };
+
+                  return groupedEntries.map((entry) => {
+                    if (entry.kind === "single") {
+                      return renderTicketRow(entry.item, false, false);
+                    }
+                    const isCollapsed = collapsedGroups.has(entry.key);
+                    const unseenCount = entry.items.filter(
+                      (item) =>
+                        !RESOLVED_STATUSES.has(item.status) &&
+                        !seenIds.has(item.id) &&
+                        nowMs - new Date(item.created_at).getTime() < 24 * 3_600_000
+                    ).length;
+
+                    return (
+                      <React.Fragment key={`grp-${entry.key}`}>
+                        <tr
+                          onClick={() => toggleGroup(entry.key)}
+                          className="cursor-pointer border-t border-[#e5ded2] bg-[#f6f2eb] transition hover:bg-[#efe9de]"
+                        >
+                          <td colSpan={8} className="px-2.5 py-2">
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-2">
+                                <FolderOpen className="h-4 w-4 text-[#b95c2b]" />
+                                <span className="text-xs font-bold text-[#161614]">
+                                  {entry.citizen}
+                                </span>
+                                <span className="text-[11px] text-[#78716c]">· {entry.taluka}</span>
+                                <span className="rounded-full border border-[#e0d8c8] bg-white px-2 py-0.5 text-[10px] font-semibold text-[#44403c]">
+                                  {entry.items.length} linked tickets
+                                </span>
+                                {unseenCount > 0 && (
+                                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[9px] font-bold uppercase text-emerald-800">
+                                    {unseenCount} new
+                                  </span>
+                                )}
+                              </div>
+                              <div className="flex items-center gap-2">
+                                {unseenCount > 0 && (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      markAllSeen(entry.items);
+                                    }}
+                                    className="inline-flex items-center gap-1 rounded-full border border-[#d6cfc2] bg-white px-2 py-0.5 text-[10px] font-semibold text-[#57534e] hover:border-[#cf6d39] hover:text-[#cf6d39]"
+                                  >
+                                    <CheckCheck className="h-3 w-3" /> Mark seen
+                                  </button>
+                                )}
+                                {isCollapsed ? (
+                                  <ChevronRight className="h-4 w-4 text-[#78716c]" />
+                                ) : (
+                                  <ChevronDown className="h-4 w-4 text-[#78716c]" />
+                                )}
+                              </div>
+                            </div>
+                          </td>
+                        </tr>
+                        {!isCollapsed &&
+                          entry.items.map((item, idx) =>
+                            renderTicketRow(item, true, idx === entry.items.length - 1)
+                          )}
+                      </React.Fragment>
+                    );
+                  });
+                })()}
               </tbody>
             </table>
           </div>
@@ -837,28 +1035,16 @@ function AllComplaintsContent() {
                             {g.ai_summary || d.complaint_text}
                           </p>
 
+                          {d.complaint_text && d.complaint_text.trim() !== (g.ai_summary || "").trim() && (
+                            <p className="whitespace-pre-line rounded-lg border border-[#e5ded2] bg-white px-3 py-2.5 text-xs leading-relaxed text-[#44403c]">
+                              {d.complaint_text}
+                            </p>
+                          )}
+
                           {reviewReason && (
                             <div className="rounded-lg border border-amber-200 bg-amber-50/80 px-3 py-2 text-[11px] leading-relaxed text-amber-950">
                               <span className="font-semibold">Why review is needed: </span>
                               {reviewReason}
-                            </div>
-                          )}
-
-                          {d.complaint_text && d.complaint_text.trim() !== (g.ai_summary || "").trim() && (
-                            <div className="border-t border-[#e8e1d5] pt-2.5">
-                              <button
-                                suppressHydrationWarning
-                                type="button"
-                                onClick={() => setShowRawMessage((p) => !p)}
-                                className="text-[11px] font-semibold text-[#57534e] underline-offset-2 hover:text-[#161614] hover:underline"
-                              >
-                                {showRawMessage ? "Hide original citizen message" : "View original citizen message"}
-                              </button>
-                              {showRawMessage && (
-                                <p className="mt-2 whitespace-pre-line rounded-lg border border-[#e5ded2] bg-white p-3 text-xs leading-relaxed text-[#292524]">
-                                  {d.complaint_text}
-                                </p>
-                              )}
                             </div>
                           )}
                         </section>
