@@ -20,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { api } from "@/lib/api";
+import { AiCaseSummaryCard } from "@/components/AiCaseSummaryCard";
 import { PriorityBadge, StatusBadge } from "@/components/Badges";
 import {
   formatReasoningSummary,
@@ -949,7 +950,9 @@ export function IncidentGraph({
                     key={g.id}
                     suppressHydrationWarning
                     type="button"
-                    onClick={() => setSelectedComplaint(g)}
+                    onClick={() => {
+                      setSelectedComplaint(g);
+                    }}
                     style={{
                       left: `${COL4_X}px`,
                       top: `${compStartY + idx * (NODE_H_C + GAP_C)}px`,
@@ -1207,26 +1210,22 @@ export function IncidentGraph({
                 </div>
               )}
 
-              <div className="space-y-2 rounded-xl border border-[#eee8dc] bg-[#faf8f4] p-3.5">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-[#b95c2b]">
-                  Complaint Description
-                </p>
-                <p className="whitespace-pre-wrap break-words text-[13px] font-medium leading-relaxed text-[#1c1917]">
-                  {detailQ.data?.complaint_text ||
-                    selectedComplaint.ai_summary ||
-                    "Loading full complaint description…"}
-                </p>
-                {detailQ.data?.complaint_text &&
-                  selectedComplaint.ai_summary &&
-                  detailQ.data.complaint_text.trim() !== selectedComplaint.ai_summary.trim() && (
-                    <p className="break-words border-t border-[#e9e2d7] pt-2 text-[11px] leading-relaxed text-[#57534e]">
-                      <span className="font-semibold text-[#78716c]">Short summary: </span>
-                      {selectedComplaint.ai_summary}
-                    </p>
-                  )}
-              </div>
+              <AiCaseSummaryCard
+                grievanceId={selectedComplaint.id}
+                initialSummary={detailQ.data?.grievance?.ai_summary ?? selectedComplaint.ai_summary}
+                normalizedTextEn={detailQ.data?.normalized_text_en}
+                complaintText={detailQ.data?.complaint_text}
+              />
 
               <dl className="space-y-2 border-t border-[#eee8dc] pt-3">
+                <div className="flex justify-between gap-2">
+                  <dt className="shrink-0 text-[#78716c]">Reported By</dt>
+                  <dd className="break-words text-right font-semibold text-[#161614]">
+                    {detailQ.data?.grievance?.citizen_display_name ||
+                      selectedComplaint.citizen_display_name ||
+                      "Citizen"}
+                  </dd>
+                </div>
                 <div className="flex justify-between gap-2">
                   <dt className="shrink-0 text-[#78716c]">Taluka</dt>
                   <dd className="break-words text-right font-semibold text-[#161614]">

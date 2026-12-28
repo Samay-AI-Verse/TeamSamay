@@ -23,6 +23,7 @@ from app.schemas.grievances import (
     CitizenFeedbackRequest,
     CreateGrievanceRequest,
     CreateGrievanceResponse,
+    GenerateSummaryResponse,
     GrievanceDetailResponse,
     GrievanceSummaryItem,
     IntakeDraftResponse,
@@ -253,6 +254,24 @@ def get_detail(
     settings: BackendSettings = Depends(get_settings),
 ) -> GrievanceDetailResponse:
     return grievance_service.get_grievance_detail(db, grievance_id, actor, settings)
+
+
+@router.post("/{grievance_id}/generate-summary", response_model=GenerateSummaryResponse)
+async def generate_summary(
+    grievance_id: uuid.UUID,
+    force: bool = Query(default=False),
+    db: Session = Depends(get_db),
+    actor: AuthenticatedUser = Depends(require_roles("DEPARTMENT", "OFFICER", "ADMIN")),
+    settings: BackendSettings = Depends(get_settings),
+) -> GenerateSummaryResponse:
+    return await run_in_threadpool(
+        grievance_service.generate_grievance_ai_summary,
+        db,
+        grievance_id,
+        actor,
+        settings,
+        force,
+    )
 
 
 @router.patch("/{grievance_id}/assign", response_model=GrievanceSummaryItem)

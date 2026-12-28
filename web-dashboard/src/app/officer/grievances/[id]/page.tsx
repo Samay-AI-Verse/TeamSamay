@@ -8,9 +8,21 @@ import { ArrowLeft, Building2, Calendar, Clock, MapPin, ShieldAlert, User } from
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { AdminShell } from "@/components/AdminShell";
+import { AiCaseSummaryCard } from "@/components/AiCaseSummaryCard";
 import { AttachmentGallery } from "@/components/AttachmentGallery";
 import { PolicyGateBadge, PriorityBadge, StatusBadge } from "@/components/Badges";
-import { formatReviewReason } from "@/lib/format-timeline";
+import { formatReasoningSummary, formatReviewReason, formatTimelineActor, formatTimelineTitle } from "@/lib/format-timeline";
+
+function formatSafeDate(raw: string | null | undefined): string {
+  if (!raw) return "—";
+  const parsed = new Date(raw);
+  if (Number.isNaN(parsed.getTime())) return "—";
+  return parsed.toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
 
 export default function OfficerGrievanceDetailPage() {
   const { user } = useAuth();
@@ -99,23 +111,28 @@ export default function OfficerGrievanceDetailPage() {
       )}
       {detailQ.error && (
         <div className="rounded-xl border border-rose-300 bg-rose-50 p-4 text-xs text-rose-900">
-          {detailQ.error.message}
+          {detailQ.error instanceof Error ? detailQ.error.message : "Could not load complaint details."}
         </div>
       )}
 
-      {d && (() => {
-        const hasDuplicates = d.duplicate_candidates.length > 0;
-        const reviewReason = formatReviewReason(d.grievance.policy_gate_reason);
+      {d && d.grievance && (() => {
+        const g = d.grievance;
+        const duplicates = Array.isArray(d.duplicate_candidates) ? d.duplicate_candidates : [];
+        const attachments = Array.isArray(d.attachments) ? d.attachments : [];
+        const audits = Array.isArray(d.audit_logs) ? d.audit_logs : [];
+        const hasDuplicates = duplicates.length > 0;
+        const reviewReason = formatReviewReason(g.policy_gate_reason);
+
         return (
         <div className={`mx-auto max-w-5xl grid gap-5 ${hasDuplicates ? "lg:grid-cols-12" : ""}`}>
-          {/* Primary Column — Big Clear Problem Summary First (no distracting empty Work Orders / raw Activity Timeline) */}
+          {/* Primary Column — Clean Big AI Summary First */}
           <div className={`space-y-5 ${hasDuplicates ? "lg:col-span-8" : ""}`}>
-            {d.grievance.identity_hiding && (
+            {g.identity_hiding && (
               <div className="flex items-start gap-2.5 rounded-xl border border-rose-300 bg-rose-50 p-4 text-xs text-rose-900">
                 <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
                 <div>
                   <strong>Confidential Case:</strong> Reporter identity and exact location are
-                  protected ({d.grievance.citizen_display_name}). Auto-closure is blocked.
+                  protected ({g.citizen_display_name || "Protected Citizen"}). Auto-closure is blocked.
                 </div>
               </div>
             )}
@@ -123,34 +140,27 @@ export default function OfficerGrievanceDetailPage() {
             <section className="rounded-2xl border border-[#e3dcd0] bg-[#faf8f4] p-6 sm:p-7">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
-                  <StatusBadge status={d.grievance.status} />
-                  <PriorityBadge priority={d.grievance.priority} />
+                  <StatusBadge status={g.status} />
+                  <PriorityBadge priority={g.priority} />
                   <PolicyGateBadge
-                    sensitive={d.grievance.sensitive}
-                    identityHiding={d.grievance.identity_hiding}
+                    sensitive={Boolean(g.sensitive)}
+                    identityHiding={Boolean(g.identity_hiding)}
                   />
                 </div>
                 <span className="font-mono text-xs text-[#78716c]">
-                  {d.grievance.tracking_code}
+                  {g.tracking_code}
                 </span>
               </div>
 
-              {/* Big clear summary for fast non-technical reading */}
-              <div className="mt-5">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-[#b95c2b]">
-                  Complaint Summary
-                </p>
-                <h2 className="mt-1.5 text-2xl font-bold leading-snug tracking-tight text-[#161614] sm:text-[26px]">
-                  {d.grievance.ai_summary || d.complaint_text}
-                </h2>
-              </div>
-
-              {reviewReason && (
-                <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50/90 px-4 py-3 text-sm leading-relaxed text-amber-950">
-                  <strong className="font-semibold">Why review is needed: </strong>
-                  {reviewReason}
-                </div>
-              )}
+              {/* Big clear AI executive summary (auto-generated via backend AI endpoint when short) */}
+              <AiCaseSummaryCard
+                grievanceId={g.id}
+                initialSummary={g.ai_summary}
+                normalizedTextEn={d.normalized_text_en}
+                complaintText={d.complaint_text}
+                reviewReason={reviewReason}
+                large
+              />
 
               {/* Clean key details row */}
               <div className="mt-6 grid grid-cols-1 gap-4 border-t border-[#e8e1d5] pt-5 text-sm sm:grid-cols-3">
@@ -159,12 +169,12 @@ export default function OfficerGrievanceDetailPage() {
                   <div>
                     <p className="text-xs text-[#78716c]">Location</p>
                     <p className="font-semibold text-[#161614]">
-                      {d.grievance.broad_location_taluka}
+                      {g.broad_location_taluka || "—"}
                     </p>
-                    {d.grievance.broad_location_locality &&
-                      d.grievance.broad_location_locality !== "Protected Locality" && (
+                    {g.broad_location_locality &&
+                      g.broad_location_locality !== "Protected Locality" && (
                         <p className="text-xs text-[#57534e]">
-                          {d.grievance.broad_location_locality}
+                          {g.broad_location_locality}
                         </p>
                       )}
                   </div>
@@ -174,7 +184,7 @@ export default function OfficerGrievanceDetailPage() {
                   <Building2 className="mt-0.5 h-4 w-4 shrink-0 text-[#57534e]" />
                   <div>
                     <p className="text-xs text-[#78716c]">Department</p>
-                    <p className="font-semibold text-[#161614]">{deptName}</p>
+                    <p className="font-semibold text-[#161614]">{deptName || "—"}</p>
                   </div>
                 </div>
 
@@ -183,7 +193,7 @@ export default function OfficerGrievanceDetailPage() {
                   <div>
                     <p className="text-xs text-[#78716c]">Reported by</p>
                     <p className="truncate font-semibold text-[#161614]">
-                      {d.grievance.citizen_display_name}
+                      {g.citizen_display_name || "Citizen"}
                     </p>
                   </div>
                 </div>
@@ -192,40 +202,18 @@ export default function OfficerGrievanceDetailPage() {
               <div className="mt-4 flex flex-wrap items-center gap-5 text-xs text-[#78716c]">
                 <span className="inline-flex items-center gap-1.5">
                   <Calendar className="h-3.5 w-3.5" />
-                  Submitted{" "}
-                  {new Date(d.submission_date || d.grievance.created_at).toLocaleDateString("en-IN", {
-                    day: "numeric",
-                    month: "short",
-                    year: "numeric",
-                  })}
+                  Submitted {formatSafeDate(d.submission_date || g.created_at)}
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <Clock className="h-3.5 w-3.5" />
-                  Due{" "}
-                  {new Date(d.grievance.due_at).toLocaleDateString("en-IN", {
-                    day: "numeric",
-                    month: "short",
-                    year: "numeric",
-                  })}
+                  Due {formatSafeDate(g.due_at)}
                 </span>
               </div>
 
-              {/* Citizen's original statement if different */}
-              {d.complaint_text && d.complaint_text !== d.grievance.ai_summary && (
-                <div className="mt-5 rounded-xl border border-[#e6dfd4] bg-white p-5">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#78716c]">
-                    Original Citizen Message
-                  </p>
-                  <p className="mt-2 whitespace-pre-line text-[15px] leading-relaxed text-[#292524]">
-                    {d.complaint_text}
-                  </p>
-                </div>
-              )}
-
               {/* Photo Evidence */}
               <div className="mt-5">
-                {d.attachments && d.attachments.length > 0 ? (
-                  <AttachmentGallery attachments={d.attachments} />
+                {attachments.length > 0 ? (
+                  <AttachmentGallery attachments={attachments} />
                 ) : (
                   <div className="rounded-lg border border-dashed border-[#d6cfc2] bg-[#f3efe8]/60 px-4 py-3 text-xs text-[#78716c]">
                     No photo evidence attached.
@@ -233,6 +221,33 @@ export default function OfficerGrievanceDetailPage() {
                 )}
               </div>
             </section>
+
+            {/* Clean Activity History */}
+            {audits.length > 0 && (
+              <section className="rounded-2xl border border-[#e3dcd0] bg-white p-5">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-[#78716c]">
+                  Activity History
+                </h2>
+                <div className="mt-3 space-y-2.5">
+                  {audits.map((a) => (
+                    <div
+                      key={a.id}
+                      className="rounded-xl border border-[#ece5d8] bg-[#faf8f4] p-3 text-xs"
+                    >
+                      <div className="flex items-center justify-between gap-2 font-semibold text-[#161614]">
+                        <span>{formatTimelineTitle(a.action_type)}</span>
+                        <span className="text-[10px] font-medium text-[#78716c]">
+                          {formatTimelineActor(a.actor)}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-[11px] leading-relaxed text-[#57534e]">
+                        {formatReasoningSummary(a.reasoning_summary)}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
 
             {actionMsg && (
               <div className="rounded-xl border border-emerald-300 bg-emerald-50 p-3 text-xs font-medium text-emerald-900">
@@ -344,10 +359,10 @@ export default function OfficerGrievanceDetailPage() {
             <aside className="space-y-4 lg:col-span-4">
               <div className="rounded-xl border border-[#e3c7b5] bg-[#f8efe7] p-4">
                 <h2 className="text-xs font-bold uppercase tracking-wider text-[#7c3d1e]">
-                  Similar Nearby Complaints ({d.duplicate_candidates.length})
+                  Similar Nearby Complaints ({duplicates.length})
                 </h2>
                 <div className="mt-3 space-y-2">
-                  {d.duplicate_candidates.map((dup) => (
+                  {duplicates.map((dup) => (
                     <Link
                       key={dup.grievance_id}
                       href={`/officer/grievances/${dup.grievance_id}`}

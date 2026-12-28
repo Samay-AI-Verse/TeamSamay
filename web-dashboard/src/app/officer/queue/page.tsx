@@ -8,23 +8,23 @@ import {
   AlertTriangle,
   ArrowRight,
   Building2,
-  CheckCheck,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
   ExternalLink,
-  FolderOpen,
   GitBranch,
   RotateCcw,
   Search,
   ShieldAlert,
+  User,
   UserX,
   X,
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { AdminShell } from "@/components/AdminShell";
+import { AiCaseSummaryCard } from "@/components/AiCaseSummaryCard";
+import { AttachmentGallery } from "@/components/AttachmentGallery";
 import { PolicyGateBadge, PriorityBadge, StatusBadge } from "@/components/Badges";
 import {
   formatReasoningSummary,
@@ -116,13 +116,11 @@ function AllComplaintsContent() {
   const [page, setPage] = useState(1);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [showRawMessage, setShowRawMessage] = useState(false);
   const [overrideDept, setOverrideDept] = useState("");
   const [reassignReason, setReassignReason] = useState("");
   const [drawerMsg, setDrawerMsg] = useState<string | null>(null);
   const [drawerErr, setDrawerErr] = useState<string | null>(null);
   const [seenIds, setSeenIds] = useState<Set<string>>(() => new Set());
-  const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(() => new Set());
 
   useEffect(() => {
     setSeenIds(loadSeenIds());
@@ -134,24 +132,6 @@ function AllComplaintsContent() {
       const next = new Set(prev);
       next.add(id);
       saveSeenIds(next);
-      return next;
-    });
-  };
-
-  const markAllSeen = (rows: GrievanceSummaryItem[]) => {
-    setSeenIds((prev) => {
-      const next = new Set(prev);
-      for (const r of rows) next.add(r.id);
-      saveSeenIds(next);
-      return next;
-    });
-  };
-
-  const toggleGroup = (key: string) => {
-    setCollapsedGroups((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
       return next;
     });
   };
@@ -307,6 +287,7 @@ function AllComplaintsContent() {
         const hit =
           g.tracking_code.toLowerCase().includes(q) ||
           (g.ai_summary || "").toLowerCase().includes(q) ||
+          (g.citizen_display_name || "").toLowerCase().includes(q) ||
           (g.broad_location_taluka || "").toLowerCase().includes(q) ||
           g.department_id.toLowerCase().includes(q) ||
           dName.includes(q);
@@ -361,6 +342,17 @@ function AllComplaintsContent() {
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
   const pageRows = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+
+  // Subtle count of other tickets from the same citizen in the same taluka
+  // (replaces the confusing file-tree folder grouping with a clean pill indicator)
+  const relatedCountByKey = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const g of allRows) {
+      const key = `${(g.citizen_display_name || "").trim().toLowerCase()}::${(g.broad_location_taluka || "").trim().toLowerCase()}`;
+      map.set(key, (map.get(key) || 0) + 1);
+    }
+    return map;
+  }, [allRows]);
 
   const hasFilters = Boolean(
     attention ||
@@ -715,210 +707,104 @@ function AllComplaintsContent() {
                     </td>
                   </tr>
                 )}
-                {(() => {
-                  const groupedEntries: Array<
-                    | { kind: "single"; item: GrievanceSummaryItem }
-                    | { kind: "group"; key: string; citizen: string; taluka: string; items: GrievanceSummaryItem[] }
-                  > = [];
-                  const bucketByKey = new Map<string, GrievanceSummaryItem[]>();
-                  const bucketOrder: string[] = [];
+                {!listQ.isLoading && !listQ.isError && pageRows.length > 0 && pageRows.map((g) => {
+                  const sla = formatSlaLabel(g.due_at, g.status, nowMs);
+                  const isNew =
+                    !RESOLVED_STATUSES.has(g.status) &&
+                    !seenIds.has(g.id) &&
+                    nowMs - new Date(g.created_at).getTime() < 24 * 3_600_000;
+                  const deptShort = (deptNameMap.get(g.department_id) || g.department_id).replace(
+                    /\s*Department\s*$/i,
+                    ""
+                  );
+                  const citizenKey = `${(g.citizen_display_name || "").trim().toLowerCase()}::${(g.broad_location_taluka || "").trim().toLowerCase()}`;
+                  const relatedCount = Math.max(0, (relatedCountByKey.get(citizenKey) || 1) - 1);
 
-                  for (const g of pageRows) {
-                    const citizen = (g.citizen_display_name || "Citizen").trim();
-                    const taluka = (g.broad_location_taluka || "").trim();
-                    const key = `${citizen.toLowerCase()}::${taluka.toLowerCase()}`;
-                    if (!bucketByKey.has(key)) {
-                      bucketByKey.set(key, []);
-                      bucketOrder.push(key);
-                    }
-                    bucketByKey.get(key)!.push(g);
-                  }
+                  const openTicket = () => {
+                    markTicketSeen(g.id);
+                    setSelectedId(g.id);
+                    setOverrideDept(g.department_id);
+                    setDrawerMsg(null);
+                    setDrawerErr(null);
+                  };
 
-                  for (const key of bucketOrder) {
-                    const items = bucketByKey.get(key)!;
-                    if (items.length >= 2) {
-                      groupedEntries.push({
-                        kind: "group",
-                        key,
-                        citizen: items[0].citizen_display_name || "Citizen",
-                        taluka: items[0].broad_location_taluka || "",
-                        items,
-                      });
-                    } else {
-                      groupedEntries.push({ kind: "single", item: items[0] });
-                    }
-                  }
-
-                  const renderTicketRow = (
-                    g: GrievanceSummaryItem,
-                    nested = false,
-                    isLastChild = false
-                  ) => {
-                    const sla = formatSlaLabel(g.due_at, g.status, nowMs);
-                    const isNew =
-                      !RESOLVED_STATUSES.has(g.status) &&
-                      !seenIds.has(g.id) &&
-                      nowMs - new Date(g.created_at).getTime() < 24 * 3_600_000;
-                    const deptShort = (deptNameMap.get(g.department_id) || g.department_id).replace(
-                      /\s*Department\s*$/i,
-                      ""
-                    );
-
-                    const openTicket = () => {
-                      markTicketSeen(g.id);
-                      setSelectedId(g.id);
-                      setShowRawMessage(false);
-                      setOverrideDept(g.department_id);
-                      setDrawerMsg(null);
-                      setDrawerErr(null);
-                    };
-
-                    return (
-                      <tr
-                        key={g.id}
-                        onClick={openTicket}
-                        className={`cursor-pointer transition hover:bg-[#fdf9f4] ${
-                          nested ? "bg-[#faf8f4]/70" : ""
-                        }`}
-                      >
-                        <td className="whitespace-nowrap px-2.5 py-2.5">
-                          <div className={`flex items-center gap-1.5 ${nested ? "pl-5 relative" : ""}`}>
-                            {nested && (
-                              <span
-                                aria-hidden="true"
-                                className={`pointer-events-none absolute left-2 top-0 w-3 border-l border-[#d6cfc2] ${
-                                  isLastChild ? "h-1/2 rounded-bl border-b" : "h-full"
-                                }`}
-                              />
-                            )}
-                            {nested && !isLastChild && (
-                              <span
-                                aria-hidden="true"
-                                className="pointer-events-none absolute left-2 top-1/2 w-3 border-b border-[#d6cfc2]"
-                              />
-                            )}
-                            <span className="font-mono text-[11px] font-bold text-[#161614]">
-                              {g.tracking_code}
+                  return (
+                    <tr
+                      key={g.id}
+                      onClick={openTicket}
+                      className="cursor-pointer transition hover:bg-[#fdf9f4]"
+                    >
+                      <td className="whitespace-nowrap px-2.5 py-2.5">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-mono text-[11px] font-bold text-[#161614]">
+                            {g.tracking_code}
+                          </span>
+                          {isNew && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-emerald-800">
+                              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                              NEW
                             </span>
-                            {isNew && (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-emerald-800">
-                                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                                NEW
-                              </span>
-                            )}
-                            {(g.sensitive || g.identity_hiding) && (
-                              <ShieldAlert className="h-3.5 w-3.5 text-rose-600" />
-                            )}
-                          </div>
-                        </td>
-                        <td
-                          className="max-w-[165px] truncate px-2.5 py-2.5 font-medium text-[#1c1917]"
+                          )}
+                          {(g.sensitive || g.identity_hiding) && (
+                            <ShieldAlert className="h-3.5 w-3.5 text-rose-600" />
+                          )}
+                        </div>
+                      </td>
+                      <td className="max-w-[240px] px-2.5 py-2.5">
+                        <p
+                          className="truncate font-semibold text-[#1c1917]"
                           title={g.ai_summary || g.category_id}
                         >
                           {g.ai_summary || g.category_id}
-                        </td>
-                        <td className="whitespace-nowrap px-2.5 py-2.5 text-[#57534e]">
-                          {g.broad_location_taluka}
-                        </td>
-                        <td
-                          className="max-w-[125px] truncate px-2.5 py-2.5 text-[#44403c]"
-                          title={deptNameMap.get(g.department_id) || g.department_id}
-                        >
-                          {deptShort}
-                        </td>
-                        <td className="whitespace-nowrap px-2.5 py-2.5">
-                          <PriorityBadge priority={g.priority} />
-                        </td>
-                        <td className="whitespace-nowrap px-2.5 py-2.5">
-                          <span className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold ${sla.cls}`}>
-                            {sla.text}
+                        </p>
+                        <p className="mt-0.5 flex items-center gap-1.5 truncate text-[10px] text-[#78716c]">
+                          <span className="inline-flex items-center gap-1 truncate">
+                            <User className="h-2.5 w-2.5 shrink-0" />
+                            {g.citizen_display_name || "Citizen"}
                           </span>
-                        </td>
-                        <td className="whitespace-nowrap px-2.5 py-2.5">
-                          <StatusBadge status={g.status} />
-                        </td>
-                        <td className="whitespace-nowrap px-2.5 py-2.5 text-right">
-                          <button
-                            suppressHydrationWarning
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              openTicket();
-                            }}
-                            className="inline-flex items-center gap-1 rounded-full border border-[#d6cfc2] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#24221f] hover:border-[#cf6d39] hover:text-[#cf6d39]"
-                          >
-                            Open <ArrowRight className="h-3 w-3" />
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  };
-
-                  return groupedEntries.map((entry) => {
-                    if (entry.kind === "single") {
-                      return renderTicketRow(entry.item, false, false);
-                    }
-                    const isCollapsed = collapsedGroups.has(entry.key);
-                    const unseenCount = entry.items.filter(
-                      (item) =>
-                        !RESOLVED_STATUSES.has(item.status) &&
-                        !seenIds.has(item.id) &&
-                        nowMs - new Date(item.created_at).getTime() < 24 * 3_600_000
-                    ).length;
-
-                    return (
-                      <React.Fragment key={`grp-${entry.key}`}>
-                        <tr
-                          onClick={() => toggleGroup(entry.key)}
-                          className="cursor-pointer border-t border-[#e5ded2] bg-[#f6f2eb] transition hover:bg-[#efe9de]"
-                        >
-                          <td colSpan={8} className="px-2.5 py-2">
-                            <div className="flex items-center justify-between gap-2">
-                              <div className="flex items-center gap-2">
-                                <FolderOpen className="h-4 w-4 text-[#b95c2b]" />
-                                <span className="text-xs font-bold text-[#161614]">
-                                  {entry.citizen}
-                                </span>
-                                <span className="text-[11px] text-[#78716c]">· {entry.taluka}</span>
-                                <span className="rounded-full border border-[#e0d8c8] bg-white px-2 py-0.5 text-[10px] font-semibold text-[#44403c]">
-                                  {entry.items.length} linked tickets
-                                </span>
-                                {unseenCount > 0 && (
-                                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[9px] font-bold uppercase text-emerald-800">
-                                    {unseenCount} new
-                                  </span>
-                                )}
-                              </div>
-                              <div className="flex items-center gap-2">
-                                {unseenCount > 0 && (
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      markAllSeen(entry.items);
-                                    }}
-                                    className="inline-flex items-center gap-1 rounded-full border border-[#d6cfc2] bg-white px-2 py-0.5 text-[10px] font-semibold text-[#57534e] hover:border-[#cf6d39] hover:text-[#cf6d39]"
-                                  >
-                                    <CheckCheck className="h-3 w-3" /> Mark seen
-                                  </button>
-                                )}
-                                {isCollapsed ? (
-                                  <ChevronRight className="h-4 w-4 text-[#78716c]" />
-                                ) : (
-                                  <ChevronDown className="h-4 w-4 text-[#78716c]" />
-                                )}
-                              </div>
-                            </div>
-                          </td>
-                        </tr>
-                        {!isCollapsed &&
-                          entry.items.map((item, idx) =>
-                            renderTicketRow(item, true, idx === entry.items.length - 1)
+                          {relatedCount > 0 && (
+                            <span className="shrink-0 rounded-full bg-[#f0ebe2] px-1.5 py-px font-medium text-[#57534e]">
+                              +{relatedCount} related
+                            </span>
                           )}
-                      </React.Fragment>
-                    );
-                  });
-                })()}
+                        </p>
+                      </td>
+                      <td className="whitespace-nowrap px-2.5 py-2.5 text-[#57534e]">
+                        {g.broad_location_taluka}
+                      </td>
+                      <td
+                        className="max-w-[130px] truncate px-2.5 py-2.5 text-[#44403c]"
+                        title={deptNameMap.get(g.department_id) || g.department_id}
+                      >
+                        {deptShort}
+                      </td>
+                      <td className="whitespace-nowrap px-2.5 py-2.5">
+                        <PriorityBadge priority={g.priority} />
+                      </td>
+                      <td className="whitespace-nowrap px-2.5 py-2.5">
+                        <span className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold ${sla.cls}`}>
+                          {sla.text}
+                        </span>
+                      </td>
+                      <td className="whitespace-nowrap px-2.5 py-2.5">
+                        <StatusBadge status={g.status} />
+                      </td>
+                      <td className="whitespace-nowrap px-2.5 py-2.5 text-right">
+                        <button
+                          suppressHydrationWarning
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openTicket();
+                          }}
+                          className="inline-flex items-center gap-1 rounded-full border border-[#d6cfc2] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#24221f] hover:border-[#cf6d39] hover:text-[#cf6d39]"
+                        >
+                          Open <ArrowRight className="h-3 w-3" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -1013,46 +899,35 @@ function AllComplaintsContent() {
                       </div>
                     )}
 
-                    {/* Clean Case Brief Card */}
-                    {(() => {
-                      const reviewReason = formatReviewReason(g.policy_gate_reason);
-                      return (
-                        <section className="space-y-3 rounded-xl border border-[#ece5d8] bg-[#faf8f4] p-4">
-                          <div className="flex items-center justify-between gap-2">
-                            <p className="text-[10px] font-bold uppercase tracking-wider text-[#b95c2b]">
-                              Case Summary
-                            </p>
-                            <span className="font-mono text-[10px] text-[#78716c]">
-                              {new Date(d.submission_date || g.created_at).toLocaleDateString("en-IN", {
-                                day: "numeric",
-                                month: "short",
-                                year: "numeric",
-                              })}
-                            </span>
-                          </div>
+                    {/* AI Case Summary Card — Auto-generates rich 3-4 line brief, raw message via toggle */}
+                    <AiCaseSummaryCard
+                      grievanceId={g.id}
+                      initialSummary={g.ai_summary}
+                      normalizedTextEn={d.normalized_text_en}
+                      complaintText={d.complaint_text}
+                      reviewReason={formatReviewReason(g.policy_gate_reason)}
+                      submittedDateLabel={new Date(d.submission_date || g.created_at).toLocaleDateString("en-IN", {
+                        day: "numeric",
+                        month: "short",
+                        year: "numeric",
+                      })}
+                    />
 
-                          <p className="text-sm font-semibold leading-relaxed text-[#161614]">
-                            {g.ai_summary || d.complaint_text}
-                          </p>
-
-                          {d.complaint_text && d.complaint_text.trim() !== (g.ai_summary || "").trim() && (
-                            <p className="whitespace-pre-line rounded-lg border border-[#e5ded2] bg-white px-3 py-2.5 text-xs leading-relaxed text-[#44403c]">
-                              {d.complaint_text}
-                            </p>
-                          )}
-
-                          {reviewReason && (
-                            <div className="rounded-lg border border-amber-200 bg-amber-50/80 px-3 py-2 text-[11px] leading-relaxed text-amber-950">
-                              <span className="font-semibold">Why review is needed: </span>
-                              {reviewReason}
-                            </div>
-                          )}
-                        </section>
-                      );
-                    })()}
-
-                    {/* Location & Assignment */}
+                    {/* Reporter, Location & Assignment */}
                     <section className="grid grid-cols-2 gap-3 rounded-xl border border-[#ece5d8] p-4">
+                      <div className="col-span-2 flex items-center justify-between gap-2 border-b border-[#f0ebe2] pb-2.5">
+                        <div>
+                          <p className="text-[10px] text-[#78716c]">Reported By</p>
+                          <p className="mt-0.5 font-semibold text-[#161614]">
+                            {g.citizen_display_name || "Citizen"}
+                          </p>
+                        </div>
+                        {g.identity_hiding && (
+                          <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-semibold text-rose-700">
+                            Protected
+                          </span>
+                        )}
+                      </div>
                       <div>
                         <p className="text-[10px] text-[#78716c]">Area / Taluka</p>
                         <p className="mt-0.5 font-semibold text-[#161614]">{g.broad_location_taluka}</p>
@@ -1083,6 +958,10 @@ function AllComplaintsContent() {
                         </p>
                       </div>
                     </section>
+
+                    {d.attachments && d.attachments.length > 0 && (
+                      <AttachmentGallery attachments={d.attachments} />
+                    )}
 
                     {/* Duplicate / Repeated Issue Indicators */}
                     {d.duplicate_candidates.length > 0 && (

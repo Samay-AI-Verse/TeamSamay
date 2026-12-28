@@ -25,6 +25,7 @@ from app.schemas.grievances import (
     CitizenFeedbackRequest,
     CreateGrievanceRequest,
     CreateGrievanceResponse,
+    GenerateSummaryResponse,
     GrievanceDetailResponse,
     GrievanceSummaryItem,
     HumanApprovalItem,
@@ -1586,3 +1587,54 @@ def get_attachment_for_actor(
     if not Path(att.storage_path).exists():
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Attachment file missing on storage.")
     return att
+
+
+def generate_grievance_ai_summary(
+    session: Session,
+    grievance_id: uuid.UUID,
+    actor: AuthenticatedUser,
+    settings: BackendSettings,
+    force: bool = False,
+) -> GenerateSummaryResponse:
+    """Generate and persist a rich 3-4 sentence executive AI summary for a grievance."""
+    grv = session.get(Grievance, grievance_id)
+    if grv is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Grievance not found.")
+    _assert_can_view_grievance(grv, actor)
+
+    existing = (grv.ai_summary or "").strip()
+    is_already_detailed = len(existing) >= 120 and (". " in existing or existing.endswith("."))
+    if not force and is_already_detailed:
+        return GenerateSummaryResponse(
+            grievance_id=grv.id,
+            ai_summary=existing,
+            model_used="cached-db-summary",
+            cached=True,
+        )
+
+    dept = session.get(Department, grv.department_id)
+    cat = session.get(GrievanceCategory, grv.category_id)
+    engine = build_ai_engine(session, settings)
+    summary, model_used = engine.generate_case_summary(
+        complaint_text=grv.complaint_text or "",
+        normalized_text_en=grv.normalized_text_en,
+        current_summary=existing or None,
+        taluka=grv.broad_location_taluka or "",
+        locality=grv.broad_location_locality or "",
+        department_name=dept.department_name if dept else grv.department_id,
+        category_name=(f"{cat.category} — {cat.subcategory}" if cat else grv.category_id),
+        priority=grv.priority or "MEDIUM",
+        status=grv.status or "",
+        identity_hiding=bool(grv.identity_hiding),
+    )
+
+    grv.ai_summary = summary
+    session.add(grv)
+    session.commit()
+    session.refresh(grv)
+    return GenerateSummaryResponse(
+        grievance_id=grv.id,
+        ai_summary=summary,
+        model_used=model_used,
+        cached=False,
+    )
