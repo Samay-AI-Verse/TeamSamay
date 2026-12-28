@@ -646,26 +646,74 @@ def process_next_inbound_event(session: Session, settings: BackendSettings) -> b
     event.attempts += 1
     event.next_attempt_at = datetime.now(timezone.utc) + timedelta(minutes=2)
     event_id = event.id
+    event_from_phone = event.from_phone
+    event_received_at = event.received_at
+    event_attempts = event.attempts
     session.commit()
     event = session.get(WhatsAppInboundEvent, event_id)
     if event is None:
         raise RuntimeError("WhatsApp inbound event disappeared while being processed.")
+
+    # Never replay a delayed retry after the citizen has already sent a newer message;
+    # doing so produces out-of-order/duplicate replies that pollute the active draft.
+    if event_attempts > 1:
+        newer_exists = session.scalar(
+            select(WhatsAppInboundEvent.id)
+            .where(
+                WhatsAppInboundEvent.from_phone == event_from_phone,
+                WhatsAppInboundEvent.received_at > event_received_at,
+                WhatsAppInboundEvent.id != event_id,
+            )
+            .limit(1)
+        )
+        if newer_exists is not None:
+            event.status = "FAILED"
+            event.message_body = None
+            event.last_error = "Superseded by newer message"
+            event.processed_at = datetime.now(timezone.utc)
+            session.commit()
+            return True
+
     try:
         _process_event(session, event, settings)
+    except HTTPException as exc:
+        session.rollback()
+        failed = session.get(WhatsAppInboundEvent, event_id)
+        if failed is None:
+            raise
+        if 400 <= exc.status_code < 500:
+            failed.status = "FAILED"
+            failed.message_body = None
+            failed.last_error = f"HTTPException({exc.status_code}): {str(exc.detail)[:200]}"
+            logger.warning("WhatsApp inbound event %s failed permanently (%s).", failed.id, exc.status_code)
+            session.commit()
+            return True
+        failed.last_error = f"HTTPException({exc.status_code}): processing failed"[:240]
+        if failed.attempts >= 4:
+            failed.status = "FAILED"
+            failed.message_body = None
+            logger.error("WhatsApp inbound event %s failed after retries (%s).", failed.id, exc.status_code)
+        else:
+            failed.status = "RETRY"
+            failed.next_attempt_at = datetime.now(timezone.utc) + timedelta(
+                seconds=min(300, 15 * 2 ** min(failed.attempts, 5))
+            )
+        session.commit()
+        return True
     except Exception as exc:
         session.rollback()
         failed = session.get(WhatsAppInboundEvent, event_id)
         if failed is None:
             raise
         failed.last_error = f"{type(exc).__name__}: processing failed"[:240]
-        if failed.attempts >= 8:
+        if failed.attempts >= 4:
             failed.status = "FAILED"
             failed.message_body = None
             logger.error("WhatsApp inbound event %s failed after retries (%s).", failed.id, type(exc).__name__)
         else:
             failed.status = "RETRY"
             failed.next_attempt_at = datetime.now(timezone.utc) + timedelta(
-                seconds=min(3600, 15 * 2 ** min(failed.attempts, 8))
+                seconds=min(300, 15 * 2 ** min(failed.attempts, 5))
             )
         session.commit()
         return True
