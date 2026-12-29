@@ -156,36 +156,14 @@ export default function ExtensionsLabPage() {
   return (
     <AdminShell
       requiredRoles={["ADMIN", "OFFICER"]}
-      title="HackFusion 4.0 Extensions Lab"
-      subtitle="Live policy hot-swap, prompt firewall, task DAG, anti-spoofing, offline sync, hotspots & escalation clock"
+      title="Governance"
+      subtitle="Live policy versions, security audit, task workflows, verification, hotspots & escalations"
       headerActions={
         <div className="flex items-center gap-2">
-          {clock && (
-            <span className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700">
-              Clock Offset: <strong>+{clock.offset_hours}h</strong>
-            </span>
-          )}
-          <button
-            disabled={busy}
-            onClick={() =>
-              runAction(async () => {
-                await extFetch("/clock/reset", { method: "POST" });
-                if (typeof window !== "undefined") {
-                  window.localStorage.removeItem("ss_offline_queue");
-                }
-                setOfflineQueue([]);
-                setPolicyPreview(null);
-                setBatchResult(null);
-                setSecResult(null);
-                setTransferMsg("");
-                await refreshBase();
-                notify("ok", "Demo state reset: simulated clock at +0h and test offline queue cleared.");
-              })
-            }
-            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100"
-          >
-            Reset Demo State
-          </button>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800">
+            <ShieldCheck className="h-3.5 w-3.5" />
+            Policy {policyStatus?.active_version || "V1"}
+          </span>
           <button
             onClick={() => runAction(refreshBase)}
             className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
@@ -195,10 +173,10 @@ export default function ExtensionsLabPage() {
         </div>
       }
     >
-      <div className="space-y-6 text-sm">
+      <div className="space-y-5 text-sm">
         {toast && (
           <div
-            className={`rounded-2xl border px-5 py-3.5 text-sm font-semibold ${
+            className={`rounded-2xl border px-5 py-3 text-sm font-semibold ${
               toast.kind === "ok"
                 ? "border-emerald-200 bg-emerald-50 text-emerald-800"
                 : "border-rose-200 bg-rose-50 text-rose-800"
@@ -208,42 +186,8 @@ export default function ExtensionsLabPage() {
           </div>
         )}
 
-        {/* Active Case Selector */}
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5">
-          <div className="flex items-center gap-3">
-            <ShieldCheck className="h-6 w-6 text-emerald-600" />
-            <div>
-              <div className="text-xs font-bold uppercase tracking-wide text-slate-500">
-                Active Policy Snapshot (District-Wide)
-              </div>
-              <div className="text-lg font-bold text-slate-900">
-                {policyStatus?.active_version || "V1"}
-              </div>
-            </div>
-          </div>
-          <div className="flex flex-col items-end gap-1">
-            <div className="flex items-center gap-2.5">
-              <label className="text-sm font-semibold text-slate-600">Inspect Case:</label>
-              <select
-                value={selectedCaseId}
-                onChange={(e) => setSelectedCaseId(e.target.value)}
-                className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-800"
-              >
-                {cases.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.tracking_code} · {c.category_id} · {c.department_id} · {c.taluka} ({c.policy_version})
-                  </option>
-                ))}
-              </select>
-            </div>
-            <span className="text-[11px] text-slate-500">
-              Policy updates apply to ALL open cases automatically; this selector only inspects 1 case in Tabs 03/04/07.
-            </span>
-          </div>
-        </div>
-
-        {/* 7 Tabs — bigger, readable fonts */}
-        <div className="flex flex-wrap gap-2.5">
+        {/* Single clean segmented tab bar */}
+        <div className="flex flex-wrap gap-2 rounded-2xl border border-slate-200 bg-white p-2">
           {tabs.map((t) => {
             const Icon = t.icon;
             const active = tab === t.key;
@@ -251,55 +195,101 @@ export default function ExtensionsLabPage() {
               <button
                 key={t.key}
                 onClick={() => setTab(t.key)}
-                className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition ${
+                className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition ${
                   active
-                    ? "border-slate-900 bg-slate-900 text-white"
-                    : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                    ? "bg-slate-900 text-white shadow-sm"
+                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                 }`}
               >
                 <Icon className="h-4 w-4" />
                 <span>{t.label}</span>
-                <span
-                  className={`rounded px-1.5 py-0.5 text-xs ${
-                    active ? "bg-white/20 text-white" : "bg-slate-100 text-slate-600"
-                  }`}
-                >
-                  {t.badge}
-                </span>
               </button>
             );
           })}
         </div>
 
-        {/* TAB 01: Live Policy & Schema */}
+        {/* TAB 01: Live Policy & Schema — Visual V1 -> V2 -> V3 -> V4 Flow Diagram */}
         {tab === "policy" && (
-          <div className="space-y-4">
-            {/* Instant visual explainer so anyone understands V1 -> V2 -> V3 -> V4 in 2 seconds */}
-            <div className="grid gap-3 md:grid-cols-4">
-              {[
-                { v: "V1", title: "Original Baseline", dept: "D001 (Public Works)", sla: "5 days", extra: "Default form (no extra fields)" },
-                { v: "V2", title: "Specialist Cells", dept: "D021 (Road Inspection)", sla: "4 days", extra: "Adds: landmark + 160 local rules" },
-                { v: "V3", title: "Evidence Mode", dept: "D021 (Road Inspection)", sla: "2 days", extra: "Adds: access_blocked + before/after photos" },
-                { v: "V4", title: "Escalation Windows", dept: "D021 (Road Inspection)", sla: "3 days", extra: "Adds: days_seen + 12h|6h escalation" },
-              ].map((row) => {
-                const isActive = (policyStatus?.active_version || "V1") === row.v;
-                return (
-                  <div
-                    key={row.v}
-                    className={`rounded-2xl border p-4 text-xs ${
-                      isActive ? "border-emerald-400 bg-emerald-50 ring-2 ring-emerald-200" : "border-slate-200 bg-white"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between font-bold text-slate-900">
-                      <span className="text-sm">{row.v} · {row.title}</span>
-                      {isActive && <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] text-white">ACTIVE</span>}
-                    </div>
-                    <div className="mt-1.5 text-slate-700">C001 Dept: <strong>{row.dept}</strong></div>
-                    <div className="text-slate-700">C001 SLA: <strong>{row.sla}</strong></div>
-                    <div className="mt-1 text-slate-500">{row.extra}</div>
-                  </div>
-                );
-              })}
+          <div className="space-y-5">
+            <div className="rounded-2xl border border-slate-200 bg-white p-5">
+              <div className="mb-4 flex items-center justify-between">
+                <div>
+                  <h2 className="text-base font-bold text-slate-900">Policy Version Flow</h2>
+                  <p className="text-xs text-slate-500">Applies immediately to all open complaints without restart.</p>
+                </div>
+              </div>
+              <div className="flex flex-col gap-3 lg:flex-row lg:items-stretch lg:gap-2">
+                {[
+                  { v: "V1", title: "Baseline", dept: "D001 · Public Works", sla: "5d SLA", extra: "Default form", canActivate: false },
+                  { v: "V2", title: "Specialist Cells", dept: "D021 · Road Inspection", sla: "4d SLA", extra: "+landmark · 160 local rules", canActivate: true },
+                  { v: "V3", title: "Evidence Mode", dept: "D021 · Road Inspection", sla: "2d SLA", extra: "+access_blocked · before/after", canActivate: true },
+                  { v: "V4", title: "Escalations", dept: "D021 · Road Inspection", sla: "3d SLA", extra: "+days_seen · 12h|6h SLA", canActivate: true },
+                ].map((row, idx, arr) => {
+                  const isActive = (policyStatus?.active_version || "V1") === row.v;
+                  return (
+                    <React.Fragment key={row.v}>
+                      <div
+                        className={`flex flex-1 flex-col justify-between rounded-2xl border-2 p-4 transition ${
+                          isActive
+                            ? "border-emerald-500 bg-emerald-50/70 shadow-sm"
+                            : "border-slate-200 bg-slate-50/40 hover:border-slate-300"
+                        }`}
+                      >
+                        <div>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-sm font-bold text-slate-900">{row.v} · {row.title}</span>
+                            {isActive && (
+                              <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                                ACTIVE
+                              </span>
+                            )}
+                          </div>
+                          <div className="mt-2 text-xs text-slate-700"><strong>{row.dept}</strong></div>
+                          <div className="text-xs font-semibold text-slate-800">{row.sla}</div>
+                          <div className="mt-1 text-[11px] text-slate-500">{row.extra}</div>
+                        </div>
+                        {row.canActivate && (
+                          <div className="mt-3 flex gap-1.5">
+                            <button
+                              disabled={busy}
+                              onClick={() =>
+                                runAction(async () => {
+                                  const p = await extFetch(`/policy/preview/${row.v}`);
+                                  setPolicyPreview(p);
+                                  notify("ok", `Previewed ${row.v}: ${p.open_cases_checked} open case(s).`);
+                                })
+                              }
+                              className="flex-1 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                            >
+                              Preview
+                            </button>
+                            <button
+                              disabled={busy}
+                              onClick={() =>
+                                runAction(async () => {
+                                  const r = await extFetch(`/policy/activate/${row.v}`, { method: "POST" });
+                                  notify("ok", `${row.v} → ${r.status} (re-evaluated ${r.open_cases_reevaluated})`);
+                                  await refreshBase();
+                                })
+                              }
+                              className={`flex-1 rounded-lg px-2 py-1.5 text-xs font-semibold text-white ${
+                                isActive ? "bg-emerald-600 hover:bg-emerald-700" : "bg-slate-900 hover:bg-slate-800"
+                              }`}
+                            >
+                              {isActive ? "Active" : "Activate"}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                      {idx < arr.length - 1 && (
+                        <div className="hidden items-center justify-center px-1 text-lg font-bold text-slate-300 lg:flex">
+                          →
+                        </div>
+                      )}
+                    </React.Fragment>
+                  );
+                })}
+              </div>
             </div>
 
             <div className="grid gap-4 lg:grid-cols-2">
@@ -500,33 +490,43 @@ export default function ExtensionsLabPage() {
           </div>
         )}
 
-        {/* TAB 03: Task DAG & Loop Breaker */}
+        {/* TAB 03: Task DAG & Loop Breaker — Clean n8n-style canvas */}
         {tab === "dag" && (
-          <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5">
-            <div className="flex flex-wrap items-center gap-2">
+          <div
+            className="space-y-4 rounded-2xl border border-slate-200 p-6"
+            style={{
+              backgroundColor: "#f8fafc",
+              backgroundImage: "radial-gradient(#cbd5e1 1.1px, transparent 1.1px)",
+              backgroundSize: "22px 22px",
+            }}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <label className="text-xs font-bold uppercase tracking-wide text-slate-500">Grievance:</label>
+                <select
+                  value={selectedCaseId}
+                  onChange={(e) => setSelectedCaseId(e.target.value)}
+                  className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800"
+                >
+                  {cases.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.tracking_code} · {c.category_id} · {c.department_id} · {c.taluka}
+                    </option>
+                  ))}
+                </select>
+              </div>
               <button
                 disabled={busy || !selectedCaseId}
                 onClick={() =>
                   runAction(async () => {
                     const r = await extFetch(`/tasks/${selectedCaseId}/init-burst-pipe`, { method: "POST" });
                     setDag(r);
-                    notify("ok", "Burst pipe DAG initialized (Water + Electricity parallel, Road blocked).");
+                    notify("ok", "Workflow initialized: Water & Electricity parallel; Road waits for Water.");
                   })
                 }
-                className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800"
               >
-                Init Burst Pipe DAG
-              </button>
-              <button
-                disabled={busy || !selectedCaseId}
-                onClick={() =>
-                  runAction(async () => {
-                    setDag(await extFetch(`/tasks/${selectedCaseId}`));
-                  })
-                }
-                className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700"
-              >
-                Load Tasks
+                <GitBranch className="h-3.5 w-3.5" /> Create Multi-Dept Workflow
               </button>
             </div>
             {transferMsg && (

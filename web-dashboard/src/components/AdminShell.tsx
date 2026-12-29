@@ -45,7 +45,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/admin/departments", label: "Departments",       icon: Building2,         adminOnly: true },
   { href: "/officer/queue",     label: "All Complaints",    icon: FolderOpen,        matchPrefix: true },
   { href: "/admin/graph",        label: "Incident Graph",     icon: GitBranch,         adminOnly: true },
-  { href: "/admin/extensions",   label: "Extensions Lab",     icon: ShieldCheck,       adminOnly: true },
+  { href: "/admin/extensions",   label: "Governance",         icon: ShieldCheck,       adminOnly: true },
   { href: "/admin/access",       label: "Access Requests",    icon: UserCheck,         adminOnly: true },
   { href: "/department",        label: "Department Home",   icon: LayoutDashboard,   departmentOnly: true },
   { href: "/officer/queue",     label: "Complaints Queue",  icon: FolderOpen,        departmentOnly: true, matchPrefix: true },
