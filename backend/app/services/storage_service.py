@@ -11,20 +11,33 @@ from typing import Any
 logger = logging.getLogger(__name__)
 
 
+def _r2_account_id() -> str:
+    return (os.getenv("R2_ACCOUNT_ID") or os.getenv("CLOUDFLARE_ACCOUNT_ID") or "").strip()
+
+
+def _r2_endpoint_url() -> str:
+    explicit = os.getenv("R2_ENDPOINT", "").strip()
+    if explicit:
+        return explicit.rstrip("/")
+    account_id = _r2_account_id()
+    return f"https://{account_id}.r2.cloudflarestorage.com" if account_id else ""
+
+
 def is_r2_configured() -> bool:
-    return all(
-        os.getenv(k, "").strip()
-        for k in ("R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET_NAME")
+    return bool(
+        _r2_endpoint_url()
+        and os.getenv("R2_ACCESS_KEY_ID", "").strip()
+        and os.getenv("R2_SECRET_ACCESS_KEY", "").strip()
+        and os.getenv("R2_BUCKET_NAME", "").strip()
     )
 
 
 def _get_r2_client():
     import boto3  # type: ignore[import-not-found]
 
-    account_id = os.environ["R2_ACCOUNT_ID"].strip()
     return boto3.client(
         "s3",
-        endpoint_url=f"https://{account_id}.r2.cloudflarestorage.com",
+        endpoint_url=_r2_endpoint_url(),
         aws_access_key_id=os.environ["R2_ACCESS_KEY_ID"].strip(),
         aws_secret_access_key=os.environ["R2_SECRET_ACCESS_KEY"].strip(),
         region_name="auto",

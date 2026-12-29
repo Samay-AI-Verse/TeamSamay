@@ -124,6 +124,14 @@ export default function ExtensionsLabPage() {
     }
   }, []);
 
+  // Auto-load Task DAG & Escalation Timeline whenever target case changes (no manual button needed!)
+  useEffect(() => {
+    if (!selectedCaseId) return;
+    extFetch(`/tasks/${selectedCaseId}`).then(setDag).catch(() => setDag(null));
+    extFetch(`/escalations/${selectedCaseId}/timeline`).then(setTimeline).catch(() => setTimeline(null));
+    extFetch(`/evidence/${selectedCaseId}`).then(setEvHistory).catch(() => setEvHistory([]));
+  }, [selectedCaseId]);
+
   async function runAction(fn: () => Promise<void>) {
     setBusy(true);
     try {
@@ -206,26 +214,31 @@ export default function ExtensionsLabPage() {
             <ShieldCheck className="h-6 w-6 text-emerald-600" />
             <div>
               <div className="text-xs font-bold uppercase tracking-wide text-slate-500">
-                Active Policy Snapshot
+                Active Policy Snapshot (District-Wide)
               </div>
               <div className="text-lg font-bold text-slate-900">
                 {policyStatus?.active_version || "V1"}
               </div>
             </div>
           </div>
-          <div className="flex items-center gap-2.5">
-            <label className="text-sm font-semibold text-slate-600">Target Case:</label>
-            <select
-              value={selectedCaseId}
-              onChange={(e) => setSelectedCaseId(e.target.value)}
-              className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-800"
-            >
-              {cases.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.tracking_code} · {c.category_id} · {c.department_id} · {c.taluka} ({c.policy_version})
-                </option>
-              ))}
-            </select>
+          <div className="flex flex-col items-end gap-1">
+            <div className="flex items-center gap-2.5">
+              <label className="text-sm font-semibold text-slate-600">Inspect Case:</label>
+              <select
+                value={selectedCaseId}
+                onChange={(e) => setSelectedCaseId(e.target.value)}
+                className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-800"
+              >
+                {cases.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.tracking_code} · {c.category_id} · {c.department_id} · {c.taluka} ({c.policy_version})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <span className="text-[11px] text-slate-500">
+              Policy updates apply to ALL open cases automatically; this selector only inspects 1 case in Tabs 03/04/07.
+            </span>
           </div>
         </div>
 
@@ -260,7 +273,36 @@ export default function ExtensionsLabPage() {
 
         {/* TAB 01: Live Policy & Schema */}
         {tab === "policy" && (
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="space-y-4">
+            {/* Instant visual explainer so anyone understands V1 -> V2 -> V3 -> V4 in 2 seconds */}
+            <div className="grid gap-3 md:grid-cols-4">
+              {[
+                { v: "V1", title: "Original Baseline", dept: "D001 (Public Works)", sla: "5 days", extra: "Default form (no extra fields)" },
+                { v: "V2", title: "Specialist Cells", dept: "D021 (Road Inspection)", sla: "4 days", extra: "Adds: landmark + 160 local rules" },
+                { v: "V3", title: "Evidence Mode", dept: "D021 (Road Inspection)", sla: "2 days", extra: "Adds: access_blocked + before/after photos" },
+                { v: "V4", title: "Escalation Windows", dept: "D021 (Road Inspection)", sla: "3 days", extra: "Adds: days_seen + 12h|6h escalation" },
+              ].map((row) => {
+                const isActive = (policyStatus?.active_version || "V1") === row.v;
+                return (
+                  <div
+                    key={row.v}
+                    className={`rounded-2xl border p-4 text-xs ${
+                      isActive ? "border-emerald-400 bg-emerald-50 ring-2 ring-emerald-200" : "border-slate-200 bg-white"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between font-bold text-slate-900">
+                      <span className="text-sm">{row.v} · {row.title}</span>
+                      {isActive && <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] text-white">ACTIVE</span>}
+                    </div>
+                    <div className="mt-1.5 text-slate-700">C001 Dept: <strong>{row.dept}</strong></div>
+                    <div className="text-slate-700">C001 SLA: <strong>{row.sla}</strong></div>
+                    <div className="mt-1 text-slate-500">{row.extra}</div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="grid gap-4 lg:grid-cols-2">
             <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5">
               <h2 className="text-sm font-bold text-slate-900">1. Hot-Activate Policy Snapshot (V2 → V3 → V4)</h2>
               <div className="flex flex-wrap gap-2">
@@ -394,6 +436,7 @@ export default function ExtensionsLabPage() {
                 ))}
               </div>
             </div>
+          </div>
           </div>
         )}
 

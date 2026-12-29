@@ -835,10 +835,10 @@ export function IncidentGraph({
                       key={`e-dup-${grp.key}-${i}`}
                       d={bezier(COL4_X + COL4_W, cy, COL5_X, dupCenterY)}
                       fill="none"
-                      stroke={isDupActive ? "#d97706" : "#f59e0b"}
+                      stroke={isDupActive ? "#6d28d9" : "#8b5cf6"}
                       strokeWidth={isDupActive ? 2.6 : 1.8}
                       strokeDasharray="6 4"
-                      strokeOpacity={isDupActive ? 1 : 0.72}
+                      strokeOpacity={isDupActive ? 1 : 0.78}
                     />
                   );
                 });
@@ -1080,7 +1080,7 @@ export function IncidentGraph({
                     {duplicateKeyByComplaintId.has(g.id) && (
                       <span
                         title="Linked duplicate / same-area complaint"
-                        className="absolute -right-1.5 top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full border border-white bg-amber-500"
+                        className="absolute -right-1.5 top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full border border-white bg-violet-500"
                       />
                     )}
                   </button>
@@ -1092,7 +1092,7 @@ export function IncidentGraph({
                 <>
                   <p
                     style={{ left: `${COL5_X}px`, top: `${Math.max(10, compStartY - 26)}px` }}
-                    className="absolute text-[10px] font-bold uppercase tracking-wider text-amber-800"
+                    className="absolute text-[10px] font-bold uppercase tracking-wider text-violet-800"
                   >
                     Duplicates ({duplicateGroups.length})
                   </p>
@@ -1126,20 +1126,20 @@ export function IncidentGraph({
                         }}
                         className={`absolute rounded-xl border px-3.5 py-2.5 text-left transition ${
                           active
-                            ? "border-amber-500 bg-amber-50 shadow-md ring-2 ring-amber-400/30"
-                            : "border-amber-300 bg-amber-50/80 hover:border-amber-500 hover:bg-amber-50"
+                            ? "border-violet-500 bg-violet-50 shadow-md ring-2 ring-violet-400/30"
+                            : "border-violet-300 bg-violet-50/85 hover:border-violet-500 hover:bg-violet-50"
                         }`}
                       >
-                        <span className="absolute -left-1.5 top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full border border-white bg-amber-500" />
+                        <span className="absolute -left-1.5 top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full border border-white bg-violet-500" />
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-[11px] font-bold text-amber-950">
+                          <span className="text-[11px] font-bold text-violet-950">
                             Duplicate Cluster
                           </span>
-                          <span className="rounded-full bg-amber-200 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-950">
+                          <span className="rounded-full bg-violet-200 px-2 py-0.5 font-mono text-[10px] font-bold text-violet-950">
                             {grp.items.length}
                           </span>
                         </div>
-                        <p className="mt-1 truncate text-[10px] text-amber-900/80">
+                        <p className="mt-1 truncate text-[10px] text-violet-900/80">
                           {grp.taluka} · {grp.categoryId} · Click to inspect
                         </p>
                       </button>
@@ -1201,11 +1201,11 @@ export function IncidentGraph({
           return (
             <aside
               onWheel={(e) => e.stopPropagation()}
-              className="absolute inset-y-3 right-4 z-30 flex w-[380px] max-w-[92%] flex-col overflow-hidden rounded-2xl border border-amber-300 bg-white shadow-2xl"
+              className="absolute inset-y-3 right-4 z-30 flex w-[380px] max-w-[92%] flex-col overflow-hidden rounded-2xl border border-violet-300 bg-white shadow-2xl"
             >
-              <div className="flex items-start justify-between gap-2 border-b border-amber-200 bg-amber-50/70 p-5 pb-3.5">
+              <div className="flex items-start justify-between gap-2 border-b border-violet-200 bg-violet-50/70 p-5 pb-3.5">
                 <div>
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-amber-800">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-violet-800">
                     Linked Duplicate Cluster
                   </p>
                   <h3 className="mt-0.5 text-sm font-bold text-[#14161a]">
