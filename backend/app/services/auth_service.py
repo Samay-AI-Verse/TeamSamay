@@ -6,7 +6,7 @@ import uuid
 
 from datetime import datetime, timezone
 from fastapi import HTTPException, status
-from sqlalchemy import func, select, text
+from sqlalchemy import Connection, func, select, text
 from sqlalchemy.orm import Session
 
 from app.core.config import BackendSettings
@@ -38,27 +38,36 @@ _USER_DEPTS_TABLE_READY = False
 
 
 def _ensure_user_departments_table(session: Session) -> bool:
-    """Safely ensure user_departments exists inside a SAVEPOINT so outer tx never aborts."""
+    """Safely ensure user_departments exists in its own committed transaction."""
     global _USER_DEPTS_TABLE_READY
     if _USER_DEPTS_TABLE_READY:
         return True
     try:
+        # Check inside a savepoint first (fast path when table already exists).
         with session.begin_nested():
             exists = session.execute(text("SELECT to_regclass('public.user_departments')")).scalar()
-            if not exists:
-                session.execute(
-                    text(
-                        """
-                        CREATE TABLE IF NOT EXISTS user_departments (
-                            user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-                            department_id VARCHAR(16) NOT NULL REFERENCES departments(department_id) ON DELETE CASCADE,
-                            is_primary BOOLEAN NOT NULL DEFAULT FALSE,
-                            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-                            PRIMARY KEY (user_id, department_id)
-                        )
-                        """
+        if exists:
+            _USER_DEPTS_TABLE_READY = True
+            return True
+
+        # Create the table in an independent committed transaction so GET requests
+        # that close without calling session.commit() do not roll back the DDL.
+        bind = session.get_bind()
+        engine = bind.engine if isinstance(bind, Connection) else bind
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    """
+                    CREATE TABLE IF NOT EXISTS user_departments (
+                        user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                        department_id VARCHAR(16) NOT NULL REFERENCES departments(department_id) ON DELETE CASCADE,
+                        is_primary BOOLEAN NOT NULL DEFAULT FALSE,
+                        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                        PRIMARY KEY (user_id, department_id)
                     )
+                    """
                 )
+            )
         _USER_DEPTS_TABLE_READY = True
         return True
     except Exception:
