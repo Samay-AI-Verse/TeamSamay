@@ -171,6 +171,12 @@ def analyze_hotspots(session: Session) -> dict[str, Any]:
         "summary": {
             "chronic_count": len(chronic),
             "burst_count": len(bursts),
+            "total_cases_scanned": len(rows),
+            "locations_analyzed": len(groups),
+            "date_range": {
+                "earliest": rows[0].submission_date.isoformat() if rows else None,
+                "latest": rows[-1].submission_date.isoformat() if rows else None,
+            },
         },
     }
 

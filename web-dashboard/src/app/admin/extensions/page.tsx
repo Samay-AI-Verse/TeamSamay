@@ -866,17 +866,34 @@ export default function ExtensionsLabPage() {
         {/* TAB 06: Hotspots */}
         {tab === "hotspots" && (
           <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5">
-            <button
-              disabled={busy}
-              onClick={() =>
-                runAction(async () => {
-                  setHotspots(await extFetch("/hotspots/analyze"));
-                })
-              }
-              className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white"
-            >
-              Analyze Burst vs Chronic Hotspots
-            </button>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <button
+                disabled={busy}
+                onClick={() =>
+                  runAction(async () => {
+                    setHotspots(await extFetch("/hotspots/analyze"));
+                  })
+                }
+                className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white"
+              >
+                Analyze Burst vs Chronic Hotspots
+              </button>
+              {hotspots?.summary && (
+                <div className="flex flex-wrap gap-2 text-xs text-slate-600">
+                  <span className="rounded-full bg-slate-100 px-3 py-1">
+                    Scanned: <strong>{hotspots.summary.total_cases_scanned ?? 0}</strong> cases
+                  </span>
+                  <span className="rounded-full bg-slate-100 px-3 py-1">
+                    Locations: <strong>{hotspots.summary.locations_analyzed ?? 0}</strong>
+                  </span>
+                  {hotspots.summary.date_range?.earliest && (
+                    <span className="rounded-full bg-slate-100 px-3 py-1">
+                      Range: <strong>{hotspots.summary.date_range.earliest}</strong> → <strong>{hotspots.summary.date_range.latest}</strong>
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
             {hotspots && (
               <div className="grid gap-4 lg:grid-cols-2">
                 <div className="space-y-2">
@@ -886,9 +903,43 @@ export default function ExtensionsLabPage() {
                       <div className="font-bold">{h.category_id} · {h.locality}, {h.taluka} ({h.span_days} days apart)</div>
                       <div className="mt-1">{h.possible_root_cause}</div>
                       <div className="mt-1 text-slate-600">{h.uncertainty_note}</div>
+                      <div className="mt-2 flex flex-wrap gap-1">
+                        {(h.cases || []).map((c: any) => (
+                          <span key={c.tracking_code} className="rounded bg-white px-2 py-0.5 font-mono text-[10px]">
+                            {c.tracking_code} ({c.submission_date})
+                          </span>
+                        ))}
+                      </div>
+                      <button
+                        disabled={busy}
+                        onClick={() =>
+                          runAction(async () => {
+                            await extFetch("/hotspots/propose-inspection", {
+                              method: "POST",
+                              body: JSON.stringify({
+                                category_id: h.category_id,
+                                taluka: h.taluka,
+                                locality: h.locality,
+                                case_ids: (h.cases || []).map((c: any) => c.tracking_code),
+                                possible_root_cause: h.possible_root_cause,
+                                uncertainty_note: h.uncertainty_note,
+                                proposed_action: h.proposed_action,
+                              }),
+                            });
+                            notify("ok", `Preventive inspection proposed for ${h.locality}, ${h.taluka}.`);
+                          })
+                        }
+                        className="mt-2.5 rounded-lg bg-rose-600 px-3 py-1 text-[11px] font-semibold text-white hover:bg-rose-700"
+                      >
+                        Propose Preventive Inspection
+                      </button>
                     </div>
                   ))}
-                  {hotspots.chronic_recurring.length === 0 && <div className="text-xs text-slate-500">No chronic multi-month clusters in DB yet.</div>}
+                  {hotspots.chronic_recurring.length === 0 && (
+                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
+                      Scanned {hotspots.summary.total_cases_scanned ?? 0} real case(s) across {hotspots.summary.locations_analyzed ?? 0} location(s) — no same-street issues separated by ≥30 days yet.
+                    </div>
+                  )}
                 </div>
                 <div className="space-y-2">
                   <h3 className="text-xs font-bold uppercase text-amber-700">Burst Duplicates ({hotspots.summary.burst_count})</h3>
@@ -896,9 +947,20 @@ export default function ExtensionsLabPage() {
                     <div key={idx} className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs">
                       <div className="font-bold">{h.category_id} · {h.locality}, {h.taluka} ({h.span_days} days span)</div>
                       <div className="mt-1">{h.explanation}</div>
+                      <div className="mt-2 flex flex-wrap gap-1">
+                        {(h.cases || []).map((c: any) => (
+                          <span key={c.tracking_code} className="rounded bg-white px-2 py-0.5 font-mono text-[10px]">
+                            {c.tracking_code} ({c.submission_date})
+                          </span>
+                        ))}
+                      </div>
                     </div>
                   ))}
-                  {hotspots.burst_duplicates.length === 0 && <div className="text-xs text-slate-500">No burst clusters found.</div>}
+                  {hotspots.burst_duplicates.length === 0 && (
+                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
+                      No same-street burst duplicate clusters within ≤14 days found.
+                    </div>
+                  )}
                 </div>
               </div>
             )}
