@@ -16,7 +16,7 @@ from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
 
-from app.api.v1 import auth, catalog, communications, grievances, operations
+from app.api.v1 import auth, catalog, communications, extensions, grievances, operations
 from app.core.config import BackendSettings, get_settings
 from app.core.database import init_db_session_factory
 from app.jobs.sla_scheduler import start_sla_scheduler
@@ -121,6 +121,7 @@ def create_app() -> FastAPI:
     app.include_router(grievances.router, prefix=settings.api_v1_prefix)
     app.include_router(operations.router, prefix=settings.api_v1_prefix)
     app.include_router(communications.router, prefix=settings.api_v1_prefix)
+    app.include_router(extensions.router, prefix=settings.api_v1_prefix)
 
     return app
 

@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -1878,7 +1878,14 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                         </div>
                       </div>
                     ) : (
-                      messages.map((m) => (
+                      messages.map((m) => {
+                      const secIdx = m.sender === "assistant" ? m.text.indexOf("[Security Notice:") : -1;
+                      const mainText = secIdx >= 0 ? m.text.slice(0, secIdx).trim() : m.text;
+                      const secBanner =
+                        secIdx >= 0
+                          ? m.text.slice(secIdx).replace(/^\[Security Notice:\s*/i, "").replace(/\]$/, "").trim()
+                          : null;
+                      return (
                       <div
                         key={m.id}
                         className={`flex items-start gap-2.5 ${
@@ -1889,12 +1896,23 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                           className={`max-w-[85%] space-y-2 rounded-[14px] px-4 py-3 text-[13.5px] leading-relaxed ${
                             m.sender === "citizen"
                               ? "rounded-br-[4px] border border-[#e8d2c4] bg-[#f4e7de] font-medium text-[#3b2113]"
-                              : m.isGuardrail
-                                ? "rounded-bl-[4px] border border-amber-300 bg-amber-50 font-mono text-xs text-amber-950"
-                                : "rounded-bl-[4px] border border-[#e3ddd2] bg-[#f7f9fc] font-mono text-[13px] text-[#14161a]"
+                              : secBanner
+                                ? "rounded-bl-[4px] border-2 border-rose-400 bg-rose-50/70 font-mono text-[13px] text-[#14161a]"
+                                : m.isGuardrail
+                                  ? "rounded-bl-[4px] border border-amber-300 bg-amber-50 font-mono text-xs text-amber-950"
+                                  : "rounded-bl-[4px] border border-[#e3ddd2] bg-[#f7f9fc] font-mono text-[13px] text-[#14161a]"
                           }`}
                         >
-                          <div className="whitespace-pre-line">{m.text}</div>
+                          {secBanner && (
+                            <div className="rounded-[10px] border border-rose-300 bg-rose-100 px-3 py-2 text-xs text-rose-900">
+                              <div className="flex items-center gap-1.5 font-sans font-bold uppercase tracking-wide text-rose-700">
+                                <ShieldAlert className="h-3.5 w-3.5" />
+                                Security Firewall · Action Blocked
+                              </div>
+                              <div className="mt-1 font-sans font-medium leading-snug">{secBanner}</div>
+                            </div>
+                          )}
+                          <div className="whitespace-pre-line">{mainText}</div>
                           {m.trackingPreview && (
                             <div className="rounded-[10px] border border-[#e2e8f0] bg-[#f4f6f9] p-3 text-xs text-[#1f2937]">
                               <div className="font-mono font-bold text-[#14161a]">
@@ -1915,7 +1933,7 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                           </span>
                         )}
                       </div>
-                    )))}
+                    );}))}
 
                     {chatLoading && <ChatMessageSkeleton />}
 

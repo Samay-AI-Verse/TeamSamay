@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -318,21 +318,97 @@ export function IncidentGraph({
   const [selectedDuplicateKey, setSelectedDuplicateKey] = useState<string | null>(null);
 
   const duplicateGroups = useMemo(() => {
-    const byKey = new Map<string, GrievanceSummaryItem[]>();
-    for (const g of complaintNodes) {
-      const key = `${g.broad_location_taluka}::${g.department_id}::${g.category_id}`;
-      const list = byKey.get(key) || [];
-      list.push(g);
-      byKey.set(key, list);
+    const GENERIC_LOC = new Set([
+      "nanded",
+      "unspecified",
+      "protected locality",
+      "unknown",
+      "city",
+      "town",
+      "district",
+    ]);
+    const STOP_WORDS = new Set([
+      "the", "and", "for", "with", "near", "from", "have", "has", "been", "this", "that",
+      "there", "are", "was", "were", "in", "at", "on", "of", "to", "is", "a", "an",
+      "problem", "issue", "complaint", "report", "reported", "bro", "hii", "hi", "sir",
+      "days", "day", "duration", "nanded", "district", "bk", "road", "street", "area",
+      "nagar", "nager", "colony", "main",
+    ]);
+    const normLoc = (raw?: string | null) =>
+      (raw || "")
+        .toLowerCase()
+        .replace(/[^a-z0-9\s]/g, " ")
+        .replace(/\bnager\b/g, "nagar")
+        .replace(/\s+/g, " ")
+        .trim();
+    const locTokens = (raw?: string | null) =>
+      normLoc(raw)
+        .split(" ")
+        .filter((t) => t.length >= 3 && !GENERIC_LOC.has(t) && t !== "bk" && t !== "road" && t !== "street");
+    const problemTokens = (g: GrievanceSummaryItem) => {
+      const txt = `${g.ai_summary || ""} ${g.policy_gate_reason || ""}`
+        .toLowerCase()
+        .replace(/[^a-z0-9\s]/g, " ");
+      return new Set(txt.split(/\s+/).filter((t) => t.length >= 4 && !STOP_WORDS.has(t)));
+    };
+    const isSameIncident = (a: GrievanceSummaryItem, b: GrievanceSummaryItem): boolean => {
+      if (a.category_id !== b.category_id || a.department_id !== b.department_id) return false;
+      const la = normLoc(a.broad_location_locality);
+      const lb = normLoc(b.broad_location_locality);
+      // Never cluster generic / taluka-only / protected localities as duplicates
+      if (!la || !lb || GENERIC_LOC.has(la) || GENERIC_LOC.has(lb)) return false;
+      // Same specific street/locality check (exact match OR strong street token overlap)
+      const ta = new Set(locTokens(la));
+      const tb = new Set(locTokens(lb));
+      const locOverlap = [...ta].filter((x) => tb.has(x)).length;
+      const sameStreet = la === lb || (ta.size > 0 && tb.size > 0 && locOverlap >= Math.min(ta.size, tb.size));
+      if (!sameStreet) return false;
+      // Time-window check: true burst duplicates must be within 14 days
+      const daysApart = Math.abs(new Date(a.created_at).getTime() - new Date(b.created_at).getTime()) / 86_400_000;
+      if (Number.isFinite(daysApart) && daysApart > 14) return false;
+      // Problem text similarity check (avoid merging unrelated issues on same street)
+      const pa = problemTokens(a);
+      const pb = problemTokens(b);
+      if (pa.size > 0 && pb.size > 0) {
+        const inter = [...pa].filter((x) => pb.has(x)).length;
+        const union = new Set([...pa, ...pb]).size;
+        if (union > 0 && inter / union < 0.2) return false;
+      }
+      return true;
+    };
+
+    // Union-Find clustering on real street + problem similarity + 14d window
+    const parent = complaintNodes.map((_, i) => i);
+    const find = (x: number): number => (parent[x] === x ? x : (parent[x] = find(parent[x])));
+    const union = (x: number, y: number) => {
+      const rx = find(x);
+      const ry = find(y);
+      if (rx !== ry) parent[rx] = ry;
+    };
+    for (let i = 0; i < complaintNodes.length; i++) {
+      for (let j = i + 1; j < complaintNodes.length; j++) {
+        if (isSameIncident(complaintNodes[i], complaintNodes[j])) union(i, j);
+      }
     }
-    return Array.from(byKey.entries())
-      .filter(([, items]) => items.length >= 2)
-      .map(([key, items]) => ({
-        key,
-        categoryId: items[0].category_id,
-        taluka: items[0].broad_location_taluka,
-        items,
-      }));
+    const groups = new Map<number, GrievanceSummaryItem[]>();
+    complaintNodes.forEach((g, i) => {
+      const r = find(i);
+      const list = groups.get(r) || [];
+      list.push(g);
+      groups.set(r, list);
+    });
+    return Array.from(groups.values())
+      .filter((items) => items.length >= 2)
+      .map((items) => {
+        const street = items[0].broad_location_locality || items[0].broad_location_taluka;
+        const key = `${normLoc(street)}::${items[0].department_id}::${items[0].category_id}`;
+        return {
+          key,
+          categoryId: items[0].category_id,
+          taluka: street,
+          items,
+        };
+      });
   }, [complaintNodes]);
 
   const duplicateKeyByComplaintId = useMemo(() => {

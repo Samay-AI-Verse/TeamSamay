@@ -1,0 +1,79 @@
+"""Unified object storage service supporting Cloudflare R2 with automatic local fallback."""
+
+from __future__ import annotations
+
+import logging
+import os
+import uuid
+from pathlib import Path
+from typing import Any
+
+logger = logging.getLogger(__name__)
+
+
+def is_r2_configured() -> bool:
+    return all(
+        os.getenv(k, "").strip()
+        for k in ("R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET_NAME")
+    )
+
+
+def _get_r2_client():
+    import boto3  # type: ignore[import-not-found]
+
+    account_id = os.environ["R2_ACCOUNT_ID"].strip()
+    return boto3.client(
+        "s3",
+        endpoint_url=f"https://{account_id}.r2.cloudflarestorage.com",
+        aws_access_key_id=os.environ["R2_ACCESS_KEY_ID"].strip(),
+        aws_secret_access_key=os.environ["R2_SECRET_ACCESS_KEY"].strip(),
+        region_name="auto",
+    )
+
+
+def save_evidence_bytes(
+    *,
+    data: bytes,
+    filename: str,
+    content_type: str,
+    local_upload_dir: str,
+    prefix: str = "evidence",
+) -> dict[str, Any]:
+    """Upload to Cloudflare R2 when configured; otherwise persist safely to local upload_dir."""
+    ext = Path(filename or "photo.jpg").suffix.lower() or ".jpg"
+    object_key = f"{prefix}/{uuid.uuid4().hex}{ext}"
+
+    if is_r2_configured():
+        try:
+            bucket = os.environ["R2_BUCKET_NAME"].strip()
+            client = _get_r2_client()
+            client.put_object(
+                Bucket=bucket,
+                Key=object_key,
+                Body=data,
+                ContentType=content_type or "image/jpeg",
+            )
+            public_base = os.getenv("R2_PUBLIC_BASE_URL", "").strip().rstrip("/")
+            url = f"{public_base}/{object_key}" if public_base else f"r2://{bucket}/{object_key}"
+            return {"backend": "cloudflare_r2", "storage_key": object_key, "url": url}
+        except Exception as exc:
+            logger.warning("Cloudflare R2 upload failed, falling back to local disk: %s", exc)
+
+    dest = Path(local_upload_dir) / object_key
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_bytes(data)
+    return {"backend": "local", "storage_key": str(dest), "url": None}
+
+
+def get_storage_status() -> dict[str, Any]:
+    return {
+        "provider": "cloudflare_r2" if is_r2_configured() else "local_fallback",
+        "r2_configured": is_r2_configured(),
+        "required_env_vars": [
+            "R2_ACCOUNT_ID",
+            "R2_ACCESS_KEY_ID",
+            "R2_SECRET_ACCESS_KEY",
+            "R2_BUCKET_NAME",
+            "R2_PUBLIC_BASE_URL (optional)",
+        ],
+    }

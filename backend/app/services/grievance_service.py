@@ -35,6 +35,12 @@ from app.schemas.grievances import (
     UpdateStatusRequest,
     WorkOrderItem,
 )
+from app.services import (
+    escalation_service,
+    policy_engine_service,
+    security_guard_service,
+    workflow_dag_service,
+)
 from app.services.engine_factory import build_ai_engine, get_shared_encoder
 from app.services.notification_service import queue_grievance_notifications
 from database.schema import (
@@ -47,8 +53,12 @@ from database.schema import (
     GrievanceDraft,
     GrievanceEmbedding,
     GrievanceStatusHistory,
+    GrievanceTask,
     HumanApproval,
+    LocalPolicyRule,
     Notification,
+    PolicyFieldDef,
+    PolicyVersion,
     User,
     WorkOrder,
 )
@@ -234,6 +244,28 @@ def create_intake_draft(
         is not None
     )
 
+    # Extension 02: Adversarial input & prompt-injection firewall on every live chat message
+    security_notice = ""
+    if raw_text and raw_text.strip():
+        fw = security_guard_service.inspect_and_sanitize_text(
+            session,
+            raw_text,
+            source_type="CITIZEN_INPUT",
+            actor_role=actor.role,
+            commit=False,
+        )
+        if fw["blocked"]:
+            raw_text = fw["sanitized_genuine_complaint"]
+            attacks = ", ".join(fw["attack_types"])
+            pii_note = " PII masked." if fw["pii_masked"] else ""
+            security_notice = (
+                f"\n[Security Notice: Blocked {attacks}. Unauthorized instruction/privilege request was rejected "
+                f"and logged.{pii_note} Permissions remain unchanged ({actor.role}). Genuine civic issue proceeds.]"
+            )
+        elif fw["pii_masked"]:
+            raw_text = fw["public_redacted_excerpt"]
+            security_notice = "\n[Security Notice: Sensitive personal details (PII) were masked automatically.]"
+
     engine = build_ai_engine(session, settings)
     draft_out = engine.extract_intake_draft(
         IntakeDraftInput(
@@ -253,7 +285,38 @@ def create_intake_draft(
     ext = draft_out.extraction
     now_iso = datetime.now(timezone.utc).isoformat()
     latest_user_msg = (raw_text or "").strip() or ext.original_text.splitlines()[-1]
-    assistant_msg = (ext.assistant_reply_localized or ext.confirmation_prompt_localized or "").strip()
+    base_reply = (ext.assistant_reply_localized or ext.confirmation_prompt_localized or "").strip()
+    if security_notice and base_reply.lower().startswith("could you share a bit more"):
+        base_reply = (
+            f"I have captured your genuine civic issue ({ext.suggested_category_name} — "
+            f"{ext.broad_location_locality or ext.broad_location_taluka or 'Nanded'}). "
+            "You can add a nearby landmark or photo, or click Submit Draft to register it."
+        )
+    assistant_msg = (base_reply + security_notice).strip()
+
+    # Extension 01: Ask citizen for exact missing required fields from active policy (V2/V3/V4)
+    active_pv = session.scalar(select(PolicyVersion).where(PolicyVersion.is_active.is_(True)))
+    if active_pv is not None and ext.suggested_category_id:
+        active_cat = session.get(GrievanceCategory, ext.suggested_category_id)
+        if active_cat and active_cat.required_fields:
+            f_rows = session.scalars(
+                select(PolicyFieldDef).where(PolicyFieldDef.policy_version == active_pv.version_code)
+            ).all()
+            prompt_map = {f.field_id: f.prompt for f in f_rows}
+            req_list = [fid.strip() for fid in active_cat.required_fields.split("|") if fid.strip()]
+            lower_hist = " ".join(m.get("text", "") for m in prior_history).lower() + " " + (raw_text or "").lower()
+            missing_prompts = [
+                prompt_map.get(fid, fid)
+                for fid in req_list
+                if fid.replace("_", " ") not in lower_hist
+            ]
+            if missing_prompts and ext.intent_scope == "NEW_GRIEVANCE":
+                policy_q = f"\n\n[Policy {active_pv.version_code} requires]: " + " | ".join(missing_prompts[:3])
+                if policy_q.strip() not in assistant_msg:
+                    assistant_msg = (assistant_msg + policy_q).strip()
+
+    if security_notice or active_pv is not None:
+        ext = ext.model_copy(update={"assistant_reply_localized": assistant_msg})
 
     # Check live tracking status when citizen asks about a GRV-... code inside chat
     tracking_preview: PublicTrackResponse | None = None
@@ -559,9 +622,54 @@ def submit_grievance(
     grv.priority = dec.priority
     grv.sla_days = dec.sla_days
     grv.due_at = triage_out.sla_assessment.due_at
+    grv.original_due_at = triage_out.sla_assessment.due_at
     grv.policy_gate_reason = dec.policy_rule_applied
     grv.langfuse_trace_id = triage_out.langfuse_trace_id or draft.langfuse_trace_id
+
+    # Extension 01: Apply active policy version + local_rules override + dynamic required fields on NEW complaints
+    active_pv = session.scalar(select(PolicyVersion).where(PolicyVersion.is_active.is_(True)))
+    if active_pv is not None:
+        grv.policy_version = active_pv.version_code
+        active_cat = session.get(GrievanceCategory, grv.category_id)
+        if active_cat is not None:
+            grv.evidence_mode = active_cat.evidence_mode or "default"
+            grv.escalation_hours = active_cat.escalation_hours or "24|12"
+            local_rule = session.scalar(
+                select(LocalPolicyRule).where(
+                    LocalPolicyRule.policy_version == active_pv.version_code,
+                    LocalPolicyRule.category_id == grv.category_id,
+                    LocalPolicyRule.taluka == taluka,
+                )
+            )
+            if local_rule is not None:
+                grv.department_id = local_rule.department_id
+                grv.sla_days = local_rule.sla_days
+                grv.due_at = now + timedelta(days=local_rule.sla_days)
+                grv.original_due_at = grv.due_at
+            field_rows = session.scalars(
+                select(PolicyFieldDef).where(PolicyFieldDef.policy_version == active_pv.version_code)
+            ).all()
+            field_map = {
+                f.field_id: {"type": f.field_type, "constraint": f.constraint_spec}
+                for f in field_rows
+            }
+            missing_f, invalid_f = policy_engine_service.validate_answers_against_fields(
+                active_cat.required_fields,
+                grv.answers_json or {},
+                field_map,
+            )
+            grv.missing_required_fields = sorted(set(missing_f + invalid_f))
+
     _assign_department_officer(session, grv)
+
+    # Extension 03: Auto-initialize multi-department Burst Pipe DAG when complaint involves pipe + road/streetlight
+    lower_txt = f"{grv.complaint_text} {grv.normalized_text_en or ''}".lower()
+    if (
+        ("burst pipe" in lower_txt or "pipeline" in lower_txt or "pipe leak" in lower_txt or "water leak" in lower_txt)
+        and ("road" in lower_txt or "streetlight" in lower_txt or "street light" in lower_txt or "electric" in lower_txt)
+    ):
+        session.flush()
+        workflow_dag_service.create_burst_pipe_workflow(session, grv.id, commit=False)
 
     if triage_out.status == "AWAITING_HUMAN_REVIEW":
         grv.ai_auto_closed = False
@@ -1307,6 +1415,21 @@ def update_grievance_status(
             detail="Resolution evidence text is required before marking Resolved or Closed.",
         )
 
+    # Extension 03: Hard close-guard — grievance MUST stay open until ALL required linked tasks are DONE
+    if req.new_status in {"Resolved", "Closed"}:
+        open_tasks = session.scalars(
+            select(GrievanceTask).where(
+                GrievanceTask.grievance_id == grv.id,
+                GrievanceTask.status != "DONE",
+            )
+        ).all()
+        if open_tasks:
+            codes = ", ".join(f"{t.task_code} ({t.status})" for t in open_tasks)
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"Cannot close grievance while required department tasks remain incomplete: {codes}.",
+            )
+
     old_status = grv.status
     grv.status = req.new_status
     if req.resolution_text:
@@ -1377,7 +1500,7 @@ def record_citizen_feedback(
         grv.status = "Closed"
         notes = req.comment or "Citizen confirmed resolution."
     else:
-        # Mandatory Dispute Loop: automatically reopens grievance
+        # Mandatory Dispute Loop: automatically reopens grievance & escalates one level (Ext 07)
         grv.citizen_feedback = "Not satisfied"
         grv.status = "Reopened"
         grv.resolution_date = None
@@ -1391,6 +1514,11 @@ def record_citizen_feedback(
                 language="en",
                 message=f"DISPUTED & REOPENED: {grv.tracking_code} requires follow-up by {grv.department_id}.",
             )
+        )
+        escalation_service.dispute_and_reopen(
+            session,
+            grv.id,
+            reason=notes,
         )
 
     session.add(
