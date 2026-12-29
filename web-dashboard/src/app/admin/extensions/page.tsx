@@ -406,14 +406,14 @@ export default function ExtensionsLabPage() {
                   <div>Overdue: {batchResult.overdue_as_of_demo_date} · Missing fields: {batchResult.missing_field_cases} · Invalid fields: {batchResult.invalid_field_cases}</div>
                 </div>
               )}
-              <div className="max-h-56 space-y-2 overflow-y-auto">
-                {(policyStatus?.change_logs || []).slice(0, 8).map((l: any) => (
-                  <div key={l.id} className="rounded-lg border border-slate-200 p-2 text-xs">
-                    <div className="flex justify-between font-semibold">
+              <div className="grid gap-2 sm:grid-cols-2">
+                {(policyStatus?.change_logs || []).slice(0, 6).map((l: any) => (
+                  <div key={l.id} className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs">
+                    <div className="flex justify-between font-bold">
                       <span>{l.policy_version} · {l.action}</span>
                       <span className={l.status === "FAILED" ? "text-rose-600" : "text-emerald-600"}>{l.status}</span>
                     </div>
-                    <div className="text-slate-600">{l.details?.error || l.details?.message || `Reevaluated ${l.details?.open_cases_reevaluated ?? 0}`}</div>
+                    <div className="mt-1 text-slate-600">{l.details?.error || l.details?.message || `Reevaluated ${l.details?.open_cases_reevaluated ?? 0}`}</div>
                   </div>
                 ))}
               </div>
@@ -466,14 +466,14 @@ export default function ExtensionsLabPage() {
             </div>
             <div className="space-y-2 rounded-2xl border border-slate-200 bg-white p-5">
               <h2 className="text-sm font-bold text-slate-900">Redacted Security Audit Log</h2>
-              <div className="max-h-80 space-y-2 overflow-y-auto">
-                {secEvents.map((ev) => (
-                  <div key={ev.id} className="rounded-lg border border-slate-200 p-2.5 text-xs">
-                    <div className="flex justify-between font-semibold">
+              <div className="space-y-2.5">
+                {secEvents.slice(0, 6).map((ev) => (
+                  <div key={ev.id} className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs">
+                    <div className="flex justify-between font-bold">
                       <span className="text-rose-700">{(ev.attack_types || []).join(", ") || "PII_MASK"}</span>
-                      <span className="text-slate-400">{ev.severity}</span>
+                      <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] text-rose-800">{ev.severity}</span>
                     </div>
-                    <div className="mt-1 text-slate-700">{ev.redacted_excerpt}</div>
+                    <div className="mt-1.5 font-mono text-[11px] text-slate-700">{ev.redacted_excerpt}</div>
                     <div className="mt-1 text-slate-500">{ev.reason}</div>
                   </div>
                 ))}
@@ -650,11 +650,17 @@ export default function ExtensionsLabPage() {
                     </div>
                   </div>
 
-                  {/* Connector lines to Parallel Layer */}
+                  {/* Curved SVG Bezier fan-out connectors (n8n-style) */}
                   <div className="flex justify-center">
-                    <div className="h-6 w-px bg-slate-400" />
+                    <svg width="560" height="58" viewBox="0 0 560 58" className="w-full max-w-[560px] overflow-visible">
+                      <circle cx="280" cy="2" r="4" fill="#0f172a" />
+                      <path d="M 280 2 C 280 30, 120 26, 120 56" fill="none" stroke="#64748b" strokeWidth="2.5" />
+                      <path d="M 280 2 C 280 30, 440 26, 440 56" fill="none" stroke="#64748b" strokeWidth="2.5" />
+                      <circle cx="120" cy="56" r="4" fill="#0284c7" />
+                      <circle cx="440" cy="56" r="4" fill="#0284c7" />
+                    </svg>
                   </div>
-                  <div className="mx-auto grid max-w-3xl gap-4 md:grid-cols-2">
+                  <div className="mx-auto grid max-w-3xl gap-5 md:grid-cols-2">
                     <div className="space-y-2">
                       <div className="text-center text-[10px] font-bold uppercase tracking-wider text-sky-700">
                         Parallel Branch 1 · Can Start Now
@@ -669,16 +675,22 @@ export default function ExtensionsLabPage() {
                     </div>
                   </div>
 
-                  {/* Dependency Connector to Road */}
+                  {/* Curved SVG Dependency Edge from Water -> Road */}
                   {road && (
                     <div className="flex flex-col items-center">
-                      <div
-                        className={`h-8 border-l-2 ${
-                          waterDone ? "border-emerald-500" : "border-dashed border-amber-500"
-                        }`}
-                      />
+                      <svg width="560" height="72" viewBox="0 0 560 72" className="w-full max-w-[560px] overflow-visible">
+                        <circle cx="120" cy="2" r="4" fill={waterDone ? "#10b981" : "#f59e0b"} />
+                        <path
+                          d="M 120 2 C 120 38, 280 34, 280 70"
+                          fill="none"
+                          stroke={waterDone ? "#10b981" : "#f59e0b"}
+                          strokeWidth="3"
+                          strokeDasharray={waterDone ? undefined : "7 6"}
+                        />
+                        <circle cx="280" cy="70" r="4" fill={waterDone ? "#10b981" : "#f59e0b"} />
+                      </svg>
                       <span
-                        className={`rounded-full border px-3 py-1 text-[11px] font-bold ${
+                        className={`-mt-11 mb-5 rounded-full border px-3.5 py-1 text-[11px] font-bold shadow-sm ${
                           waterDone
                             ? "border-emerald-300 bg-emerald-50 text-emerald-800"
                             : "border-amber-300 bg-amber-50 text-amber-800"
@@ -686,11 +698,6 @@ export default function ExtensionsLabPage() {
                       >
                         {waterDone ? "✓ Dependency Satisfied (Pipe Fixed)" : "⏳ Pipe repair must finish first"}
                       </span>
-                      <div
-                        className={`h-6 border-l-2 ${
-                          waterDone ? "border-emerald-500" : "border-dashed border-amber-500"
-                        }`}
-                      />
                       <div className="w-full max-w-md">{renderNode(road)}</div>
                     </div>
                   )}
@@ -712,13 +719,31 @@ export default function ExtensionsLabPage() {
         {/* TAB 04: Evidence Anti-Spoofing */}
         {tab === "evidence" && (
           <div className="grid gap-4 lg:grid-cols-2">
-            <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5">
+            <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6">
               <h2 className="text-sm font-bold text-slate-900">Before / After Anti-Spoofing Verification</h2>
-              <div className="space-y-2 text-xs">
-                <label className="block font-semibold text-slate-600">Before Photo (optional)</label>
-                <input type="file" accept="image/*" onChange={(e) => setBeforeFile(e.target.files?.[0] || null)} />
-                <label className="block pt-2 font-semibold text-slate-600">After Repair Photo (required)</label>
-                <input type="file" accept="image/*" onChange={(e) => setAfterFile(e.target.files?.[0] || null)} />
+              <div>
+                <label className="block text-xs font-bold uppercase text-slate-500">Select Grievance</label>
+                <select
+                  value={selectedCaseId}
+                  onChange={(e) => setSelectedCaseId(e.target.value)}
+                  className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800"
+                >
+                  {cases.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.tracking_code} · {c.category_id} · {c.department_id} · {c.taluka}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-3 text-xs">
+                <label className="block cursor-pointer rounded-xl border-2 border-dashed border-slate-300 p-4 hover:bg-slate-50">
+                  <div className="font-semibold text-slate-800">Before Photo (optional)</div>
+                  <input className="mt-2 block w-full" type="file" accept="image/*" onChange={(e) => setBeforeFile(e.target.files?.[0] || null)} />
+                </label>
+                <label className="block cursor-pointer rounded-xl border-2 border-dashed border-slate-300 p-4 hover:bg-slate-50">
+                  <div className="font-semibold text-slate-800">After Repair Photo (required)</div>
+                  <input className="mt-2 block w-full" type="file" accept="image/*" onChange={(e) => setAfterFile(e.target.files?.[0] || null)} />
+                </label>
               </div>
               <button
                 disabled={busy || !afterFile || !selectedCaseId}
@@ -733,7 +758,7 @@ export default function ExtensionsLabPage() {
                     notify("ok", `Evidence verdict: ${r.verdict}`);
                   })
                 }
-                className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white disabled:opacity-40"
+                className="w-full rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-40"
               >
                 Verify Repair Evidence
               </button>
