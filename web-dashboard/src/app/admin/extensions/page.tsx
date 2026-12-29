@@ -153,27 +153,75 @@ export default function ExtensionsLabPage() {
     { key: "clock", label: "Escalation", badge: "07", icon: Clock },
   ];
 
+  const sidebarPanel = (
+    <div className="flex h-full flex-col gap-2 px-3 py-4">
+      <div className="flex items-center justify-between px-2 pb-2">
+        <span className="rounded-lg bg-white/10 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-slate-200">
+          7 Modules
+        </span>
+        <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[11px] font-bold text-emerald-300">
+          {policyStatus?.active_version || "V1"}
+        </span>
+      </div>
+      <div className="flex-1 space-y-1.5 overflow-y-auto pr-1">
+        {tabs.map((t) => {
+          const Icon = t.icon;
+          const active = tab === t.key;
+          const subtitleMap: Record<TabKey, string> = {
+            policy: "Rules, SLA & form versions",
+            security: "Prompt firewall & PII mask",
+            dag: "Parallel & blocked workflows",
+            evidence: "Before/after verification",
+            offline: "Offline queue & reminders",
+            hotspots: "Burst vs chronic patterns",
+            clock: "Disputes & SLA timers",
+          };
+          return (
+            <button
+              key={t.key}
+              type="button"
+              onClick={() => setTab(t.key)}
+              className={`flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-left transition ${
+                active
+                  ? "bg-white/15 text-white ring-1 ring-white/20"
+                  : "text-slate-300 hover:bg-white/5 hover:text-white"
+              }`}
+            >
+              <span
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                  active ? "bg-sky-400/25 text-sky-300" : "bg-white/5 text-slate-400"
+                }`}
+              >
+                <Icon className="h-4 w-4" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-semibold">{t.label}</span>
+                <span className="block truncate text-[11px] text-slate-400">{subtitleMap[t.key]}</span>
+              </span>
+              <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-bold text-slate-300">
+                {t.badge}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <button
+        type="button"
+        onClick={() => runAction(refreshBase)}
+        className="mt-2 inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-white/10"
+      >
+        <RefreshCw className="h-3.5 w-3.5" /> Refresh Data
+      </button>
+    </div>
+  );
+
   return (
     <AdminShell
       requiredRoles={["ADMIN", "OFFICER"]}
-      title="Governance"
-      subtitle="Live policy versions, security audit, task workflows, verification, hotspots & escalations"
-      headerActions={
-        <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800">
-            <ShieldCheck className="h-3.5 w-3.5" />
-            Policy {policyStatus?.active_version || "V1"}
-          </span>
-          <button
-            onClick={() => runAction(refreshBase)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-          >
-            <RefreshCw className="h-3.5 w-3.5" /> Refresh
-          </button>
-        </div>
-      }
+      hideHeader
+      sidebarExtension={sidebarPanel}
     >
-      <div className="space-y-5 text-sm">
+      <div className="space-y-5 p-6 text-sm">
         {toast && (
           <div
             className={`rounded-2xl border px-5 py-3 text-sm font-semibold ${
@@ -185,28 +233,6 @@ export default function ExtensionsLabPage() {
             {toast.text}
           </div>
         )}
-
-        {/* Single clean segmented tab bar */}
-        <div className="flex flex-wrap gap-2 rounded-2xl border border-slate-200 bg-white p-2">
-          {tabs.map((t) => {
-            const Icon = t.icon;
-            const active = tab === t.key;
-            return (
-              <button
-                key={t.key}
-                onClick={() => setTab(t.key)}
-                className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition ${
-                  active
-                    ? "bg-slate-900 text-white shadow-sm"
-                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                }`}
-              >
-                <Icon className="h-4 w-4" />
-                <span>{t.label}</span>
-              </button>
-            );
-          })}
-        </div>
 
         {/* TAB 01: Live Policy & Schema — Visual V1 -> V2 -> V3 -> V4 Flow Diagram */}
         {tab === "policy" && (
@@ -294,41 +320,7 @@ export default function ExtensionsLabPage() {
 
             <div className="grid gap-4 lg:grid-cols-2">
             <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5">
-              <h2 className="text-sm font-bold text-slate-900">1. Hot-Activate Policy Snapshot (V2 → V3 → V4)</h2>
-              <div className="flex flex-wrap gap-2">
-                {["V2", "V3", "V4"].map((v) => (
-                  <div key={v} className="flex gap-1">
-                    <button
-                      disabled={busy}
-                      onClick={() =>
-                        runAction(async () => {
-                          const p = await extFetch(`/policy/preview/${v}`);
-                          setPolicyPreview(p);
-                          notify("ok", `Previewed ${v}: ${p.open_cases_checked} open case(s) checked.`);
-                        })
-                      }
-                      className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                    >
-                      Preview {v}
-                    </button>
-                    <button
-                      disabled={busy}
-                      onClick={() =>
-                        runAction(async () => {
-                          const r = await extFetch(`/policy/activate/${v}`, { method: "POST" });
-                          notify("ok", `${v} → ${r.status} (reevaluated ${r.open_cases_reevaluated}, WOs ${r.work_orders_created})`);
-                          await refreshBase();
-                        })
-                      }
-                      className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
-                    >
-                      Activate {v}
-                    </button>
-                  </div>
-                ))}
-              </div>
-
-              <h3 className="pt-2 text-xs font-bold uppercase text-slate-500">Test Invalid V3 Files (Atomic Reject)</h3>
+              <h3 className="text-sm font-bold text-slate-900">Safety Validation Checks (Atomic Reject)</h3>
               <div className="flex flex-wrap gap-2">
                 {["duplicate_id.csv", "unknown_department.csv", "unknown_field.csv", "unsafe_closure.csv"].map((fn) => (
                   <button
