@@ -447,7 +447,7 @@ export function IncidentGraph({
   const NODE_H_C = 92;
   const GAP_C = 14;
   const NODE_H_DUP = 78;
-  const GAP_DUP = 16;
+  const GAP_DUP = 24;
   const TOP_PAD = 42;
 
   const talukaHeight = talukaNodes.length
@@ -459,8 +459,11 @@ export function IncidentGraph({
   const compHeight = complaintNodes.length
     ? complaintNodes.length * NODE_H_C + (complaintNodes.length - 1) * GAP_C
     : 120;
+  const dupHeight = duplicateGroups.length
+    ? duplicateGroups.length * NODE_H_DUP + (duplicateGroups.length - 1) * GAP_DUP
+    : 0;
 
-  const worldH = Math.max(540, TOP_PAD * 2 + Math.max(talukaHeight, deptHeight, compHeight));
+  const worldH = Math.max(540, TOP_PAD * 2 + Math.max(talukaHeight, deptHeight, compHeight, dupHeight));
   const worldW =
     selectedTaluka && selectedDeptId
       ? duplicateGroups.length > 0
@@ -497,6 +500,70 @@ export function IncidentGraph({
   const compStartY = selectedDeptId
     ? Math.max(TOP_PAD, Math.min(worldH - compHeight - TOP_PAD, activeDeptCenterY - compHeight / 2))
     : TOP_PAD;
+
+  // Compute collision-free Y positions for Duplicate Cluster nodes (shared by SVG edges & boxes)
+  const dupYByKey = useMemo(() => {
+    const map = new Map<string, number>();
+    if (!selectedTaluka || !selectedDeptId || duplicateGroups.length === 0) return map;
+
+    const entries = duplicateGroups.map((grp, idx) => {
+      const itemIndices = grp.items
+        .map((it) => complaintNodes.findIndex((c) => c.id === it.id))
+        .filter((i) => i >= 0);
+      const avgCy =
+        itemIndices.length > 0
+          ? itemIndices.reduce(
+              (sum, i) => sum + compStartY + i * (NODE_H_C + GAP_C) + NODE_H_C / 2,
+              0
+            ) / itemIndices.length
+          : compStartY + NODE_H_DUP / 2;
+      return { key: grp.key, idx, desiredTop: avgCy - NODE_H_DUP / 2 };
+    });
+
+    entries.sort((a, b) => a.desiredTop - b.desiredTop || a.idx - b.idx);
+
+    const minStep = NODE_H_DUP + GAP_DUP;
+    const ys = entries.map((e) => Math.max(TOP_PAD, e.desiredTop));
+
+    // Forward pass: push down any box that would overlap the previous box
+    for (let i = 1; i < ys.length; i++) {
+      if (ys[i] < ys[i - 1] + minStep) {
+        ys[i] = ys[i - 1] + minStep;
+      }
+    }
+
+    // Center the resolved block around the average desired center when pushed apart
+    if (ys.length > 1) {
+      const avgDesired = entries.reduce((s, e) => s + e.desiredTop, 0) / entries.length;
+      const avgActual = ys.reduce((s, y) => s + y, 0) / ys.length;
+      const shift = avgDesired - avgActual;
+      for (let i = 0; i < ys.length; i++) {
+        ys[i] += shift;
+      }
+    }
+
+    // Clamp top-to-bottom within world bounds without introducing overlaps
+    const maxBottomTop = Math.max(TOP_PAD, worldH - TOP_PAD - NODE_H_DUP);
+    if (ys[ys.length - 1] > maxBottomTop) {
+      ys[ys.length - 1] = maxBottomTop;
+      for (let i = ys.length - 2; i >= 0; i--) {
+        if (ys[i] > ys[i + 1] - minStep) {
+          ys[i] = ys[i + 1] - minStep;
+        }
+      }
+    }
+    if (ys[0] < TOP_PAD) {
+      ys[0] = TOP_PAD;
+      for (let i = 1; i < ys.length; i++) {
+        if (ys[i] < ys[i - 1] + minStep) {
+          ys[i] = ys[i - 1] + minStep;
+        }
+      }
+    }
+
+    entries.forEach((e, i) => map.set(e.key, Math.round(ys[i])));
+    return map;
+  }, [selectedTaluka, selectedDeptId, duplicateGroups, complaintNodes, compStartY, worldH]);
 
   const bezier = (x1: number, y1: number, x2: number, y2: number) => {
     const dx = Math.max(48, (x2 - x1) * 0.52);
@@ -813,17 +880,12 @@ export function IncidentGraph({
             {/* Duplicate / Same-Area Complaints -> Duplicate Cluster Node */}
             {selectedTaluka &&
               selectedDeptId &&
-              duplicateGroups.map((grp, grpIdx) => {
+              duplicateGroups.map((grp) => {
                 const itemIndices = grp.items
                   .map((it) => complaintNodes.findIndex((c) => c.id === it.id))
                   .filter((i) => i >= 0);
                 if (itemIndices.length < 2) return null;
-                const avgCy =
-                  itemIndices.reduce(
-                    (sum, i) => sum + compStartY + i * (NODE_H_C + GAP_C) + NODE_H_C / 2,
-                    0
-                  ) / itemIndices.length;
-                const dupY = Math.max(TOP_PAD, avgCy - NODE_H_DUP / 2 + grpIdx * 8);
+                const dupY = dupYByKey.get(grp.key) ?? compStartY;
                 const dupCenterY = dupY + NODE_H_DUP / 2;
                 const isDupActive =
                   selectedDuplicateKey === grp.key ||
@@ -1091,23 +1153,16 @@ export function IncidentGraph({
               {duplicateGroups.length > 0 && (
                 <>
                   <p
-                    style={{ left: `${COL5_X}px`, top: `${Math.max(10, compStartY - 26)}px` }}
+                    style={{
+                      left: `${COL5_X}px`,
+                      top: `${Math.max(10, Math.min(...duplicateGroups.map((g) => dupYByKey.get(g.key) ?? compStartY)) - 26)}px`,
+                    }}
                     className="absolute text-[10px] font-bold uppercase tracking-wider text-violet-800"
                   >
                     Duplicates ({duplicateGroups.length})
                   </p>
-                  {duplicateGroups.map((grp, grpIdx) => {
-                    const itemIndices = grp.items
-                      .map((it) => complaintNodes.findIndex((c) => c.id === it.id))
-                      .filter((i) => i >= 0);
-                    const avgCy =
-                      itemIndices.length > 0
-                        ? itemIndices.reduce(
-                            (sum, i) => sum + compStartY + i * (NODE_H_C + GAP_C) + NODE_H_C / 2,
-                            0
-                          ) / itemIndices.length
-                        : compStartY;
-                    const dupY = Math.max(TOP_PAD, avgCy - NODE_H_DUP / 2 + grpIdx * 8);
+                  {duplicateGroups.map((grp) => {
+                    const dupY = dupYByKey.get(grp.key) ?? compStartY;
                     const active = selectedDuplicateKey === grp.key;
                     return (
                       <button
