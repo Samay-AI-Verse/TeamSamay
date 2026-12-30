@@ -107,8 +107,17 @@ def scan_silent_citizens(session: Session) -> dict[str, Any]:
 
 def analyze_hotspots(session: Session) -> dict[str, Any]:
     """Separate same-incident bursts (<=14d) from chronic recurring incidents (>=30d apart)."""
-    rows = session.scalars(select(Grievance).order_by(Grievance.submission_date)).all()
-    groups: dict[tuple[str, str, str], list[Grievance]] = defaultdict(list)
+    rows = session.execute(
+        select(
+            Grievance.tracking_code,
+            Grievance.category_id,
+            Grievance.broad_location_taluka,
+            Grievance.broad_location_locality,
+            Grievance.submission_date,
+            Grievance.status,
+        ).order_by(Grievance.submission_date)
+    ).all()
+    groups: dict[tuple[str, str, str], list[Any]] = defaultdict(list)
     for g in rows:
         groups[(g.category_id, g.broad_location_taluka, g.broad_location_locality)].append(g)
 
@@ -249,18 +258,25 @@ def _apply_escalation(
     trigger_key: str,
     trigger_type: str,
     reason: str,
+    existing_keys: set[tuple[uuid.UUID, str]] | None = None,
+    now_override: datetime | None = None,
 ) -> dict[str, Any] | None:
     """Apply a single escalation trigger EXACTLY ONCE (idempotent via unique trigger_key)."""
-    existing = session.scalar(
-        select(EscalationEvent).where(
-            EscalationEvent.grievance_id == grv.id,
-            EscalationEvent.trigger_key == trigger_key,
+    if existing_keys is not None:
+        if (grv.id, trigger_key) in existing_keys:
+            return None
+        existing_keys.add((grv.id, trigger_key))
+    else:
+        existing = session.scalar(
+            select(EscalationEvent.id).where(
+                EscalationEvent.grievance_id == grv.id,
+                EscalationEvent.trigger_key == trigger_key,
+            )
         )
-    )
-    if existing is not None:
-        return None  # Already processed this trigger once!
+        if existing is not None:
+            return None  # Already processed this trigger once!
 
-    now = get_effective_now(session)
+    now = now_override or get_effective_now(session)
     from_lvl = grv.escalation_level or "DUTY_OFFICER"
     to_lvl, window_hours = _next_level_and_hours(from_lvl, grv.escalation_hours)
     prev_due = grv.escalation_due_at or grv.due_at
@@ -354,6 +370,16 @@ def run_simulated_escalation_scan(session: Session, *, include_synthetic: bool =
     if not include_synthetic:
         stmt = stmt.where(Grievance.data_origin != "SYNTHETIC_DEMO")
     open_cases = session.scalars(stmt).all()
+    existing_keys: set[tuple[uuid.UUID, str]] = set()
+    if open_cases:
+        open_ids = [g.id for g in open_cases]
+        existing_keys = set(
+            session.execute(
+                select(EscalationEvent.grievance_id, EscalationEvent.trigger_key).where(
+                    EscalationEvent.grievance_id.in_(open_ids)
+                )
+            ).all()
+        )
     events: list[dict[str, Any]] = []
 
     for grv in open_cases:
@@ -370,6 +396,8 @@ def run_simulated_escalation_scan(session: Session, *, include_synthetic: bool =
                 trigger_key=tkey,
                 trigger_type="SLA_MISSED",
                 reason=f"Deadline {target_due.isoformat()} missed at simulated time {now.isoformat()}.",
+                existing_keys=existing_keys,
+                now_override=now,
             )
             if ev is not None:
                 events.append({"tracking_code": grv.tracking_code, **ev})

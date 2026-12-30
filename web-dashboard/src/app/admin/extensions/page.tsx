@@ -48,6 +48,7 @@ type TabKey = "policy" | "security" | "dag" | "evidence" | "offline" | "hotspots
 export default function ExtensionsLabPage() {
   const [tab, setTab] = useState<TabKey>("policy");
   const [busy, setBusy] = useState(false);
+  const [busyAction, setBusyAction] = useState<string | null>(null);
   const [toast, setToast] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
 
   // Shared cases & clock
@@ -109,6 +110,16 @@ export default function ExtensionsLabPage() {
     setTimeout(() => setToast(null), 5000);
   };
 
+  async function refreshPolicyOnly() {
+    const p = await extFetch<any>("/policy/status");
+    setPolicyStatus(p);
+  }
+
+  async function refreshSecurityOnly() {
+    const se = await extFetch<any[]>("/security/events?limit=20");
+    setSecEvents(se);
+  }
+
   async function refreshBase() {
     try {
       const [c, p, cl, se] = await Promise.all([
@@ -138,22 +149,28 @@ export default function ExtensionsLabPage() {
     }
   }, []);
 
-  // Auto-load Task DAG & Escalation Timeline whenever target case changes (no manual button needed!)
+  // Load only the active tab's case data (avoids 3 unnecessary calls on initial page load)
   useEffect(() => {
     if (!selectedCaseId) return;
-    extFetch(`/tasks/${selectedCaseId}`).then(setDag).catch(() => setDag(null));
-    extFetch(`/escalations/${selectedCaseId}/timeline`).then(setTimeline).catch(() => setTimeline(null));
-    extFetch(`/evidence/${selectedCaseId}`).then(setEvHistory).catch(() => setEvHistory([]));
-  }, [selectedCaseId]);
+    if (tab === "dag") {
+      extFetch(`/tasks/${selectedCaseId}`).then(setDag).catch(() => setDag(null));
+    } else if (tab === "clock") {
+      extFetch(`/escalations/${selectedCaseId}/timeline`).then(setTimeline).catch(() => setTimeline(null));
+    } else if (tab === "evidence") {
+      extFetch(`/evidence/${selectedCaseId}`).then(setEvHistory).catch(() => setEvHistory([]));
+    }
+  }, [selectedCaseId, tab]);
 
-  async function runAction(fn: () => Promise<void>) {
+  async function runAction(fn: () => Promise<void>, label?: string) {
     setBusy(true);
+    setBusyAction(label || "working");
     try {
       await fn();
     } catch (e: any) {
       notify("err", e.message);
     } finally {
       setBusy(false);
+      setBusyAction(null);
     }
   }
 
@@ -297,29 +314,31 @@ export default function ExtensionsLabPage() {
                             disabled={busy}
                             onClick={() =>
                               runAction(async () => {
+                                const t0 = performance.now();
                                 const p = await extFetch(`/policy/preview/${row.v}`);
                                 setPolicyPreview(p);
-                                notify("ok", `Previewed ${row.v}: ${p.open_cases_checked} open case(s).`);
-                              })
+                                notify("ok", `Previewed ${row.v}: ${p.open_cases_checked} open case(s) in ${Math.round(performance.now() - t0)}ms.`);
+                              }, `preview:${row.v}`)
                             }
-                            className="flex-1 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                            className="flex-1 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
                           >
-                            Preview
+                            {busyAction === `preview:${row.v}` ? "Loading..." : "Preview"}
                           </button>
                           <button
                             disabled={busy}
                             onClick={() =>
                               runAction(async () => {
+                                const t0 = performance.now();
                                 const r = await extFetch(`/policy/activate/${row.v}`, { method: "POST" });
-                                notify("ok", `${row.v} → ${r.status} (re-evaluated ${r.open_cases_reevaluated})`);
-                                await refreshBase();
-                              })
+                                await refreshPolicyOnly();
+                                notify("ok", `${row.v} → ${r.status} (re-evaluated ${r.open_cases_reevaluated} in ${Math.round(performance.now() - t0)}ms)`);
+                              }, `activate:${row.v}`)
                             }
-                            className={`flex-1 rounded-lg px-2 py-1.5 text-xs font-semibold text-white ${
+                            className={`flex-1 rounded-lg px-2 py-1.5 text-xs font-semibold text-white disabled:opacity-60 ${
                               isActive ? "bg-emerald-600 hover:bg-emerald-700" : "bg-slate-900 hover:bg-slate-800"
                             }`}
                           >
-                            {isActive ? "Active" : "Activate"}
+                            {busyAction === `activate:${row.v}` ? "Activating..." : isActive ? "Active" : "Activate"}
                           </button>
                         </div>
                       )}
@@ -339,17 +358,18 @@ export default function ExtensionsLabPage() {
                     disabled={busy}
                     onClick={() =>
                       runAction(async () => {
+                        const t0 = performance.now();
                         const r = await extFetch(`/policy/test-invalid/${fn}`, { method: "POST" });
+                        await refreshPolicyOnly();
                         notify(
                           "ok",
-                          `REJECTED ${fn} (row ${r.row_number}): ${r.error} — kept ${r.active_version_preserved} active!`
+                          `REJECTED ${fn} (row ${r.row_number}) in ${Math.round(performance.now() - t0)}ms: ${r.error} — kept ${r.active_version_preserved} active!`
                         );
-                        await refreshBase();
-                      })
+                      }, `invalid:${fn}`)
                     }
-                    className="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100"
+                    className="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100 disabled:opacity-60"
                   >
-                    Test {fn}
+                    {busyAction === `invalid:${fn}` ? `Testing ${fn}...` : `Test ${fn}`}
                   </button>
                 ))}
               </div>
@@ -362,14 +382,15 @@ export default function ExtensionsLabPage() {
                     disabled={busy}
                     onClick={() =>
                       runAction(async () => {
+                        const t0 = performance.now();
                         const r = await extFetch(`/policy/batch-eval/${v}?limit=8000`);
                         setBatchResult(r);
-                        notify("ok", `Evaluated ${r.rows_evaluated} rows of ${v}/policy_cases.csv (zero LLM calls).`);
-                      })
+                        notify("ok", `Evaluated ${r.rows_evaluated} rows of ${v}/policy_cases.csv in ${Math.round(performance.now() - t0)}ms (zero LLM calls).`);
+                      }, `eval:${v}`)
                     }
-                    className="rounded-lg border border-indigo-300 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-800 hover:bg-indigo-100"
+                    className="rounded-lg border border-indigo-300 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-800 hover:bg-indigo-100 disabled:opacity-60"
                   >
-                    Eval {v} (8,000 rows)
+                    {busyAction === `eval:${v}` ? `Evaluating ${v}...` : `Eval ${v} (8,000 rows)`}
                   </button>
                 ))}
               </div>
@@ -384,14 +405,15 @@ export default function ExtensionsLabPage() {
                         disabled={busy || sv.is_active}
                         onClick={() =>
                           runAction(async () => {
+                            const t0 = performance.now();
                             await extFetch(`/policy/rollback/${sv.version_code}`, { method: "POST" });
-                            notify("ok", `Rolled back to ${sv.version_code}.`);
-                            await refreshBase();
-                          })
+                            await refreshPolicyOnly();
+                            notify("ok", `Rolled back to ${sv.version_code} in ${Math.round(performance.now() - t0)}ms.`);
+                          }, `rollback:${sv.version_code}`)
                         }
                         className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium disabled:opacity-40"
                       >
-                        {sv.is_active ? `● ${sv.version_code} (Active)` : `Rollback → ${sv.version_code}`}
+                        {busyAction === `rollback:${sv.version_code}` ? "Rolling back..." : sv.is_active ? `● ${sv.version_code} (Active)` : `Rollback → ${sv.version_code}`}
                       </button>
                     ))}
                   </div>
@@ -448,13 +470,15 @@ export default function ExtensionsLabPage() {
                 disabled={busy}
                 onClick={() =>
                   runAction(async () => {
+                    const t0 = performance.now();
                     const r = await extFetch("/security/inspect", {
                       method: "POST",
                       body: JSON.stringify({ text: secInput, actor_role: "CITIZEN" }),
                     });
                     setSecResult(r);
-                    await refreshBase();
-                  })
+                    await refreshSecurityOnly();
+                    notify("ok", `Firewall inspected in ${Math.round(performance.now() - t0)}ms.`);
+                  }, "security")
                 }
                 className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800"
               >

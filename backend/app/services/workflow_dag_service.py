@@ -108,19 +108,26 @@ def create_burst_pipe_workflow(
 
 
 def get_grievance_tasks(session: Session, grievance_id: uuid.UUID) -> dict[str, Any]:
-    grv = session.get(Grievance, grievance_id)
+    grv = session.execute(
+        select(Grievance.id, Grievance.tracking_code).where(Grievance.id == grievance_id)
+    ).first()
     if grv is None:
         raise ValueError("Grievance not found.")
     tasks = session.scalars(
         select(GrievanceTask).where(GrievanceTask.grievance_id == grievance_id).order_by(GrievanceTask.created_at)
     ).all()
     all_done = bool(tasks) and all(t.status == "DONE" for t in tasks)
-    result = []
-    for t in tasks:
-        logs = session.scalars(
-            select(TaskTransferLog).where(TaskTransferLog.task_id == t.id).order_by(TaskTransferLog.created_at)
+    logs_by_task: dict[uuid.UUID, list[TaskTransferLog]] = {}
+    if tasks:
+        task_ids = [t.id for t in tasks]
+        all_logs = session.scalars(
+            select(TaskTransferLog)
+            .where(TaskTransferLog.task_id.in_(task_ids))
+            .order_by(TaskTransferLog.created_at)
         ).all()
-        result.append(_serialize_task(t, logs))
+        for lg in all_logs:
+            logs_by_task.setdefault(lg.task_id, []).append(lg)
+    result = [_serialize_task(t, logs_by_task.get(t.id, [])) for t in tasks]
     return {
         "grievance_id": str(grievance_id),
         "tracking_code": grv.tracking_code,

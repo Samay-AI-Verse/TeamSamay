@@ -11,7 +11,7 @@ from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import delete, desc, select
+from sqlalchemy import delete, desc, insert, select, update
 from sqlalchemy.orm import Session
 
 from database.schema import (
@@ -82,6 +82,9 @@ def _parse_bool(raw: Any, *, field_name: str, row_num: int, file_name: str) -> b
         row_number=row_num,
         file_name=file_name,
     )
+
+
+_BATCH_EVAL_CACHE: dict[tuple[str, int, int], dict[str, Any]] = {}
 
 
 def _read_csv_rows(path: Path) -> list[dict[str, str]]:
@@ -442,14 +445,26 @@ def preview_policy_impact(session: Session, version_code: str, folder: Path | No
     validation = validate_snapshot(snapshot)
     dept_map, cat_map, local_map, field_map = _get_snapshot_maps(snapshot)
 
-    open_cases = session.scalars(select(Grievance).where(Grievance.status.in_(OPEN_STATUSES))).all()
+    open_rows = session.execute(
+        select(
+            Grievance.tracking_code,
+            Grievance.category_id,
+            Grievance.broad_location_taluka,
+            Grievance.department_id,
+            Grievance.sla_days,
+            Grievance.due_at,
+            Grievance.submission_date,
+            Grievance.answers_json,
+        ).where(Grievance.status.in_(OPEN_STATUSES))
+    ).all()
     dept_changes = 0
     overdue_after = 0
     missing_fields_cases = 0
     deadline_changes = 0
     samples: list[dict[str, Any]] = []
+    now_dt = datetime.combine(DEMO_DATE, time(12, 0, 0, tzinfo=timezone.utc))
 
-    for g in open_cases:
+    for g in open_rows:
         cat_row = cat_map.get(g.category_id)
         if not cat_row:
             continue
@@ -458,7 +473,6 @@ def preview_policy_impact(session: Session, version_code: str, folder: Path | No
         missing, invalid = validate_answers_against_fields(eff["required_fields"], g.answers_json or {}, field_map)
         new_due = datetime.combine(date.fromisoformat(eff["due_date"]), time(23, 59, 59, tzinfo=timezone.utc))
         old_due = g.due_at if g.due_at.tzinfo else g.due_at.replace(tzinfo=timezone.utc)
-        now_dt = datetime.combine(DEMO_DATE, time(12, 0, 0, tzinfo=timezone.utc))
 
         d_changed = eff["department_id"] != g.department_id
         s_changed = eff["sla_days"] != g.sla_days
@@ -491,7 +505,7 @@ def preview_policy_impact(session: Session, version_code: str, folder: Path | No
 
     return {
         "validation": validation,
-        "open_cases_checked": len(open_cases),
+        "open_cases_checked": len(open_rows),
         "department_changes": dept_changes,
         "deadline_changes": deadline_changes,
         "overdue_after_activation": overdue_after,
@@ -509,8 +523,10 @@ def _apply_snapshot_to_db(
 ) -> dict[str, Any]:
     dept_map, cat_map, local_map, field_map = _get_snapshot_maps(snapshot)
 
-    # Check idempotency: if this version is already active with identical hash, do nothing (no duplicate work orders!)
-    existing_active = session.scalar(select(PolicyVersion).where(PolicyVersion.is_active.is_(True)))
+    # Check idempotency without loading huge snapshot_payload JSON
+    existing_active = session.execute(
+        select(PolicyVersion.version_code, PolicyVersion.snapshot_hash).where(PolicyVersion.is_active.is_(True))
+    ).first()
     if (
         existing_active is not None
         and existing_active.version_code == snapshot.version_code
@@ -533,13 +549,18 @@ def _apply_snapshot_to_db(
             "work_orders_created": 0,
         }
 
-    # Upsert departments (keep existing rows; add D021-D028 specialist cells)
+    # Prefetch all existing departments in 1 query (no N+1)
+    existing_depts: dict[str, Department] = {
+        d.department_id: d for d in session.scalars(select(Department)).all()
+    }
+    dept_webhooks: dict[str, str] = {}
     for r in snapshot.departments:
         did = r["department_id"]
         mapping = r.get("jurisdiction_mapping", "")
         tail = mapping.split(":", 1)[1] if ":" in mapping else mapping
         talukas = [t.strip() for t in tail.split(";") if t.strip()]
-        dept = session.get(Department, did)
+        webhook_id = r.get("mock_webhook_id", f"MOCK-WEBHOOK-{did}")
+        dept = existing_depts.get(did)
         if dept is None:
             dept = Department(
                 department_id=did,
@@ -550,24 +571,30 @@ def _apply_snapshot_to_db(
                 jurisdiction_talukas=talukas,
                 contact_email_demo=r.get("contact_email_demo", f"demo-{did.lower()}@example.invalid"),
                 contact_channel=r.get("contact_channel", "Mock email + mock webhook"),
-                mock_webhook_id=r.get("mock_webhook_id", f"MOCK-WEBHOOK-{did}"),
+                mock_webhook_id=webhook_id,
                 is_real_contact=r.get("is_real_contact", "False").lower() == "true",
                 notes=r.get("notes"),
             )
             session.add(dept)
+            existing_depts[did] = dept
+            dept_webhooks[did] = webhook_id
         else:
             dept.department_name = r["department_name"]
             dept.service_scope = r.get("service_scope", dept.service_scope)
             dept.jurisdiction_mapping = mapping or dept.jurisdiction_mapping
             if talukas:
                 dept.jurisdiction_talukas = talukas
+            dept_webhooks[did] = dept.mock_webhook_id or webhook_id
 
     session.flush()
 
-    # Upsert categories
+    # Prefetch all existing categories in 1 query (no N+1)
+    existing_cats: dict[str, GrievanceCategory] = {
+        c.category_id: c for c in session.scalars(select(GrievanceCategory)).all()
+    }
     for r in snapshot.categories:
         cid = r["category_id"]
-        cat = session.get(GrievanceCategory, cid)
+        cat = existing_cats.get(cid)
         if cat is None:
             cat = GrievanceCategory(
                 category_id=cid,
@@ -587,6 +614,7 @@ def _apply_snapshot_to_db(
                 escalation_hours=r.get("escalation_hours") or "24|12",
             )
             session.add(cat)
+            existing_cats[cid] = cat
         else:
             cat.category = r["category"]
             cat.subcategory = r["subcategory"]
@@ -603,35 +631,44 @@ def _apply_snapshot_to_db(
             cat.evidence_mode = r.get("evidence_mode") or "default"
             cat.escalation_hours = r.get("escalation_hours") or "24|12"
 
-    # Replace field defs & local rules for this version
+    # Bulk replace field defs & local rules (2 INSERTs total instead of 160+)
     session.execute(delete(PolicyFieldDef).where(PolicyFieldDef.policy_version == snapshot.version_code))
-    for r in snapshot.fields:
-        session.add(
-            PolicyFieldDef(
-                policy_version=snapshot.version_code,
-                field_id=r["field_id"],
-                prompt=r.get("prompt", r["field_id"]),
-                field_type=r["type"].lower(),
-                constraint_spec=r.get("constraint", ""),
-            )
+    if snapshot.fields:
+        session.execute(
+            insert(PolicyFieldDef),
+            [
+                {
+                    "id": uuid.uuid4(),
+                    "policy_version": snapshot.version_code,
+                    "field_id": r["field_id"],
+                    "prompt": r.get("prompt", r["field_id"]),
+                    "field_type": r["type"].lower(),
+                    "constraint_spec": r.get("constraint", ""),
+                }
+                for r in snapshot.fields
+            ],
         )
 
     session.execute(delete(LocalPolicyRule).where(LocalPolicyRule.policy_version == snapshot.version_code))
-    for r in snapshot.local_rules:
-        session.add(
-            LocalPolicyRule(
-                policy_version=snapshot.version_code,
-                category_id=r["category_id"],
-                taluka=r["taluka"],
-                department_id=r["department_id"],
-                sla_days=int(r["sla_days"]),
-                require_review=r["require_review"].lower() == "true",
-            )
+    if snapshot.local_rules:
+        session.execute(
+            insert(LocalPolicyRule),
+            [
+                {
+                    "id": uuid.uuid4(),
+                    "policy_version": snapshot.version_code,
+                    "category_id": r["category_id"],
+                    "taluka": r["taluka"],
+                    "department_id": r["department_id"],
+                    "sla_days": int(r["sla_days"]),
+                    "require_review": r["require_review"].lower() == "true",
+                }
+                for r in snapshot.local_rules
+            ],
         )
 
-    # Mark all other versions inactive & store snapshot for instant rollback
-    for pv in session.scalars(select(PolicyVersion)).all():
-        pv.is_active = False
+    # Mark all other versions inactive with a single UPDATE (zero JSON blob transfer!)
+    session.execute(update(PolicyVersion).values(is_active=False))
 
     summary = {
         "departments": len(snapshot.departments),
@@ -645,34 +682,64 @@ def _apply_snapshot_to_db(
         "local_rules": snapshot.local_rules,
         "fields": snapshot.fields,
     }
-    pv_row = session.get(PolicyVersion, snapshot.version_code)
-    if pv_row is None:
-        pv_row = PolicyVersion(
-            version_code=snapshot.version_code,
-            label=f"Nanded District Policy {snapshot.version_code}",
-            is_active=True,
-            source_path=snapshot.source_path,
-            snapshot_hash=snapshot.snapshot_hash,
-            snapshot_payload=payload,
-            summary_json=summary,
-            activated_by=actor_user_id,
-            activated_at=datetime.now(timezone.utc),
+    pv_exists = session.scalar(
+        select(PolicyVersion.version_code).where(PolicyVersion.version_code == snapshot.version_code)
+    )
+    now_utc = datetime.now(timezone.utc)
+    if pv_exists is None:
+        session.add(
+            PolicyVersion(
+                version_code=snapshot.version_code,
+                label=f"Nanded District Policy {snapshot.version_code}",
+                is_active=True,
+                source_path=snapshot.source_path,
+                snapshot_hash=snapshot.snapshot_hash,
+                snapshot_payload=payload,
+                summary_json=summary,
+                activated_by=actor_user_id,
+                activated_at=now_utc,
+            )
         )
-        session.add(pv_row)
     else:
-        pv_row.is_active = True
-        pv_row.snapshot_hash = snapshot.snapshot_hash
-        pv_row.snapshot_payload = payload
-        pv_row.summary_json = summary
-        pv_row.activated_by = actor_user_id
-        pv_row.activated_at = datetime.now(timezone.utc)
+        session.execute(
+            update(PolicyVersion)
+            .where(PolicyVersion.version_code == snapshot.version_code)
+            .values(
+                is_active=True,
+                snapshot_hash=snapshot.snapshot_hash,
+                snapshot_payload=payload,
+                summary_json=summary,
+                activated_by=actor_user_id,
+                activated_at=now_utc,
+            )
+        )
 
-    # Re-evaluate open cases in place (preserve case ID, submission_date, history!)
-    open_cases = session.scalars(select(Grievance).where(Grievance.status.in_(OPEN_STATUSES))).all()
-    reevaluated = 0
-    work_orders_created = 0
+    # Prefetch open cases (minimal columns only) + existing WorkOrder keys in 2 queries (eliminates 600+ N+1 queries!)
+    open_rows = session.execute(
+        select(
+            Grievance.id,
+            Grievance.tracking_code,
+            Grievance.category_id,
+            Grievance.department_id,
+            Grievance.broad_location_taluka,
+            Grievance.submission_date,
+            Grievance.answers_json,
+            Grievance.due_at,
+            Grievance.original_due_at,
+        ).where(Grievance.status.in_(OPEN_STATUSES))
+    ).all()
 
-    for grv in open_cases:
+    wo_prefix = f"policy:{snapshot.version_code}:"
+    existing_wo_keys: set[str] = set(
+        session.scalars(
+            select(WorkOrder.idempotency_key).where(WorkOrder.idempotency_key.like(f"{wo_prefix}%"))
+        ).all()
+    )
+
+    grievance_updates: list[dict[str, Any]] = []
+    new_work_orders: list[dict[str, Any]] = []
+
+    for grv in open_rows:
         cat_row = cat_map.get(grv.category_id)
         if cat_row is None:
             continue
@@ -682,48 +749,59 @@ def _apply_snapshot_to_db(
         followup_needed = sorted(set(missing + invalid))
 
         old_dept = grv.department_id
-        if grv.original_due_at is None:
-            grv.original_due_at = grv.due_at
-        grv.department_id = eff["department_id"]
-        grv.sla_days = eff["sla_days"]
-        grv.due_at = datetime.combine(date.fromisoformat(eff["due_date"]), time(23, 59, 59, tzinfo=timezone.utc))
-        grv.policy_version = snapshot.version_code
-        grv.evidence_mode = eff["evidence_mode"]
-        grv.escalation_hours = eff["escalation_hours"]
-        grv.missing_required_fields = followup_needed
-        grv.sensitive = str(cat_row["sensitive"]).lower() == "true"
-        grv.identity_hiding = str(cat_row["identity_hiding"]).lower() == "true"
-        grv.assigned_to_label = f"{eff['department_name']} - Duty Officer (Demo)"
-        grv.policy_gate_reason = (
-            f"Live policy {snapshot.version_code} ({eff['rule_source']}): "
-            f"dept={eff['department_id']}, sla={eff['sla_days']}d, "
-            f"human_review={eff['requires_human_review']}, followup={followup_needed}"
+        new_due_at = datetime.combine(date.fromisoformat(eff["due_date"]), time(23, 59, 59, tzinfo=timezone.utc))
+        grievance_updates.append(
+            {
+                "id": grv.id,
+                "original_due_at": grv.original_due_at if grv.original_due_at is not None else grv.due_at,
+                "department_id": eff["department_id"],
+                "sla_days": eff["sla_days"],
+                "due_at": new_due_at,
+                "policy_version": snapshot.version_code,
+                "evidence_mode": eff["evidence_mode"],
+                "escalation_hours": eff["escalation_hours"],
+                "missing_required_fields": followup_needed,
+                "sensitive": str(cat_row["sensitive"]).lower() == "true",
+                "identity_hiding": str(cat_row["identity_hiding"]).lower() == "true",
+                "assigned_to_label": f"{eff['department_name']} - Duty Officer (Demo)",
+                "policy_gate_reason": (
+                    f"Live policy {snapshot.version_code} ({eff['rule_source']}): "
+                    f"dept={eff['department_id']}, sla={eff['sla_days']}d, "
+                    f"human_review={eff['requires_human_review']}, followup={followup_needed}"
+                ),
+            }
         )
-        reevaluated += 1
 
         # Idempotent work order for department change (never duplicate on repeat activation)
         if old_dept != eff["department_id"]:
-            idem_key = f"policy:{snapshot.version_code}:{grv.id}:{eff['department_id']}"
-            existing_wo = session.scalar(select(WorkOrder).where(WorkOrder.idempotency_key == idem_key))
-            if existing_wo is None:
-                dept_obj = session.get(Department, eff["department_id"])
-                session.add(
-                    WorkOrder(
-                        grievance_id=grv.id,
-                        department_id=eff["department_id"],
-                        mock_webhook_id=dept_obj.mock_webhook_id if dept_obj else f"MOCK-WEBHOOK-{eff['department_id']}",
-                        idempotency_key=idem_key,
-                        payload={
+            idem_key = f"{wo_prefix}{grv.id}:{eff['department_id']}"
+            if idem_key not in existing_wo_keys:
+                existing_wo_keys.add(idem_key)
+                new_work_orders.append(
+                    {
+                        "id": uuid.uuid4(),
+                        "grievance_id": grv.id,
+                        "department_id": eff["department_id"],
+                        "mock_webhook_id": dept_webhooks.get(eff["department_id"], f"MOCK-WEBHOOK-{eff['department_id']}"),
+                        "idempotency_key": idem_key,
+                        "payload": {
                             "tracking_code": grv.tracking_code,
                             "policy_version": snapshot.version_code,
                             "old_department_id": old_dept,
                             "new_department_id": eff["department_id"],
                             "due_date": eff["due_date"],
                         },
-                        dispatch_status="SIMULATED_SENT",
-                    )
+                        "dispatch_status": "SIMULATED_SENT",
+                    }
                 )
-                work_orders_created += 1
+
+    if grievance_updates:
+        session.execute(update(Grievance), grievance_updates)
+    if new_work_orders:
+        session.execute(insert(WorkOrder), new_work_orders)
+
+    reevaluated = len(grievance_updates)
+    work_orders_created = len(new_work_orders)
 
     session.add(
         PolicyChangeLog(
@@ -802,8 +880,9 @@ def test_invalid_v3_file(
     allowed = {"duplicate_id.csv", "unknown_department.csv", "unknown_field.csv", "unsafe_closure.csv"}
     if invalid_filename not in allowed:
         raise PolicyValidationError(f"Unknown invalid_V3 test file '{invalid_filename}'.")
-    active_before = session.scalar(select(PolicyVersion).where(PolicyVersion.is_active.is_(True)))
-    active_code = active_before.version_code if active_before else "V1"
+    active_code = session.scalar(
+        select(PolicyVersion.version_code).where(PolicyVersion.is_active.is_(True))
+    ) or "V1"
     bad_path = POLICY_UPDATES_DIR / "invalid_V3" / invalid_filename
     try:
         activate_policy_version(
@@ -848,7 +927,16 @@ def rollback_to_version(
 
 
 def get_policy_status(session: Session) -> dict[str, Any]:
-    versions = session.scalars(select(PolicyVersion).order_by(PolicyVersion.version_code)).all()
+    versions = session.execute(
+        select(
+            PolicyVersion.version_code,
+            PolicyVersion.label,
+            PolicyVersion.is_active,
+            PolicyVersion.snapshot_hash,
+            PolicyVersion.summary_json,
+            PolicyVersion.activated_at,
+        ).order_by(PolicyVersion.version_code)
+    ).all()
     logs = session.scalars(select(PolicyChangeLog).order_by(desc(PolicyChangeLog.created_at)).limit(25)).all()
     active = next((v.version_code for v in versions if v.is_active), "V1")
     active_fields = session.scalars(select(PolicyFieldDef).where(PolicyFieldDef.policy_version == active)).all()
@@ -896,14 +984,22 @@ def get_policy_status(session: Session) -> dict[str, Any]:
 
 
 def evaluate_policy_cases_batch(version_code: str, sample_limit: int = 8000) -> dict[str, Any]:
-    """Deterministic zero-LLM batch evaluator over policy_cases.csv (V2/V3/V4)."""
+    """Deterministic zero-LLM batch evaluator over policy_cases.csv (V2/V3/V4) with mtime caching."""
     folder = POLICY_UPDATES_DIR / version_code
+    cases_path = folder / "policy_cases.csv"
+    limit = max(1, min(sample_limit, 8000))
+    cache_key: tuple[str, int, int] | None = None
+    if cases_path.exists():
+        cache_key = (version_code, limit, cases_path.stat().st_mtime_ns)
+        cached = _BATCH_EVAL_CACHE.get(cache_key)
+        if cached is not None:
+            return cached
+
     snapshot = load_snapshot_from_dir(version_code, folder)
     validate_snapshot(snapshot)
     dept_map, cat_map, local_map, field_map = _get_snapshot_maps(snapshot)
 
-    cases_path = folder / "policy_cases.csv"
-    rows = _read_csv_rows(cases_path)[: max(1, min(sample_limit, 8000))]
+    rows = _read_csv_rows(cases_path)[:limit]
 
     new_count = 0
     open_count = 0
@@ -959,7 +1055,7 @@ def evaluate_policy_cases_batch(version_code: str, sample_limit: int = 8000) -> 
                 }
             )
 
-    return {
+    result = {
         "version_code": version_code,
         "rows_evaluated": len(rows),
         "new_cases": new_count,
@@ -972,3 +1068,6 @@ def evaluate_policy_cases_batch(version_code: str, sample_limit: int = 8000) -> 
         "invalid_field_cases": invalid_field_cases,
         "samples": samples,
     }
+    if cache_key is not None:
+        _BATCH_EVAL_CACHE[cache_key] = result
+    return result
