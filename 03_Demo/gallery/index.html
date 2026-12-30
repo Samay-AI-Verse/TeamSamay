@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SamadhanSetu — Screenshot Gallery (TeamSamay)</title>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --surface: #121721;
+      --surface-elevated: #171e2b;
+      --border: #232c3d;
+      --text: #e6edf7;
+      --muted: #8b9bb4;
+      --accent: #3b82f6;
+      --accent-soft: rgba(59, 130, 246, 0.14);
+      --radius: 10px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app {
+      display: grid;
+      grid-template-columns: 300px 1fr;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .sidebar-header {
+      padding: 18px 18px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: var(--text);
+    }
+
+    .brand-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    .thumb-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+    }
+
+    .group-label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      padding: 10px 6px 6px;
+    }
+
+    .thumb-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 7px;
+      margin-bottom: 4px;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      cursor: pointer;
+      color: var(--text);
+      text-align: left;
+      transition: background 120ms ease, border-color 120ms ease;
+    }
+
+    .thumb-item:hover {
+      background: var(--surface-elevated);
+    }
+
+    .thumb-item.active {
+      background: var(--accent-soft);
+      border-color: rgba(59, 130, 246, 0.55);
+    }
+
+    .thumb-img {
+      width: 56px;
+      height: 36px;
+      object-fit: cover;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      background: #06080c;
+      flex-shrink: 0;
+    }
+
+    .thumb-meta {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .thumb-title {
+      font-size: 12.5px;
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .thumb-index {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    /* Main Stage */
+    .stage {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 14px 24px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    .topbar-left {
+      min-width: 0;
+    }
+
+    .group-pill {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 3px 8px;
+      border-radius: 999px;
+      margin-bottom: 4px;
+    }
+
+    .shot-title {
+      font-size: 17px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+    }
+
+    .shot-caption {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .btn {
+      background: var(--surface-elevated);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 7px 12px;
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 120ms ease, border-color 120ms ease;
+    }
+
+    .btn:hover {
+      border-color: #3a4760;
+      background: #1d2636;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover {
+      background: #2563eb;
+      border-color: #2563eb;
+    }
+
+    .counter {
+      font-size: 12px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      padding: 0 4px;
+    }
+
+    .progress-track {
+      height: 2px;
+      background: var(--border);
+      width: 100%;
+    }
+
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      transition: width 100ms linear;
+    }
+
+    .viewer {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      overflow: auto;
+      background: radial-gradient(circle at top, #121a28 0%, #0b0e14 60%);
+    }
+
+    .viewer img {
+      max-width: 100%;
+      max-height: calc(100vh - 150px);
+      width: auto;
+      height: auto;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      background: #06080c;
+    }
+
+    .hint {
+      font-size: 11.5px;
+      color: var(--muted);
+      padding: 9px 24px;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .hint a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    .hint a:hover { text-decoration: underline; }
+
+    @media (max-width: 860px) {
+      .app {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto 1fr;
+        height: auto;
+        min-height: 100vh;
+      }
+
+      .sidebar {
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+        order: 2;
+      }
+
+      .stage {
+        height: auto;
+        order: 1;
+      }
+
+      .thumb-list {
+        display: flex;
+        overflow-x: auto;
+        gap: 8px;
+        padding: 10px 12px;
+      }
+
+      .group-label { display: none; }
+
+      .thumb-item {
+        width: auto;
+        flex-shrink: 0;
+        margin-bottom: 0;
+      }
+
+      .thumb-meta { display: none; }
+      .thumb-img { width: 72px; height: 46px; }
+
+      .topbar {
+        flex-direction: column;
+        align-items: flex-start;
+        padding: 14px 16px;
+      }
+
+      .viewer {
+        padding: 14px;
+      }
+
+      .viewer img {
+        max-height: 62vh;
+      }
+
+      .hint {
+        flex-direction: column;
+        padding: 10px 16px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" aria-label="Screenshot navigation">
+      <div class="sidebar-header">
+        <div class="brand">SamadhanSetu</div>
+        <div class="brand-sub">TeamSamay · 19 Implementation Captures</div>
+      </div>
+      <div class="thumb-list" id="thumbList"></div>
+    </aside>
+
+    <main class="stage">
+      <header class="topbar">
+        <div class="topbar-left">
+          <div class="group-pill" id="groupPill"></div>
+          <h1 class="shot-title" id="shotTitle"></h1>
+          <p class="shot-caption" id="shotCaption"></p>
+        </div>
+        <div class="controls">
+          <span class="counter" id="counter"></span>
+          <button class="btn" id="prevBtn" type="button" title="Previous (←)">Prev</button>
+          <button class="btn" id="nextBtn" type="button" title="Next (→)">Next</button>
+          <button class="btn" id="playBtn" type="button" title="Auto-slide (Space)">Auto-slide</button>
+          <a class="btn btn-primary" id="fullBtn" href="#" target="_blank" rel="noopener">Full size</a>
+        </div>
+      </header>
+      <div class="progress-track"><div class="progress-bar" id="progressBar"></div></div>
+      <section class="viewer">
+        <img id="mainImg" src="" alt="" />
+      </section>
+      <footer class="hint">
+        <span>Shortcuts: Arrow keys to navigate · Space to toggle auto-slide</span>
+        <span>
+          <a href="../../README.md">Back to README</a> ·
+          <a href="https://hackfusion-4.vercel.app/" target="_blank" rel="noopener">Live Web App</a> ·
+          <a href="https://hackfusion-4.onrender.com/docs" target="_blank" rel="noopener">API Docs</a>
+        </span>
+      </footer>
+    </main>
+  </div>
+
+  <script>
+    const SHOTS = [
+      // Group A: Landing, Auth & Citizen AI Intake
+      {
+        group: "A · Landing, Auth & Citizen Intake",
+        title: "Landing & Authentication Portal",
+        caption: "Citizen, Official, and Google Sign-In entry point.",
+        file: "../Screenshots/01_landing_or_login.png"
+      },
+      {
+        group: "A · Landing, Auth & Citizen Intake",
+        title: "Citizen AI Chat Intake (Turn 1)",
+        caption: "Guardrailed multilingual complaint intake in Marathi, Hindi, Hinglish, or English.",
+        file: "../Screenshots/02_citizen_ai_chat_intake.png"
+      },
+      {
+        group: "A · Landing, Auth & Citizen Intake",
+        title: "Multi-Turn Slot Clarification",
+        caption: "IntakeAgent extracts category, urgency, taluka/locality and requests missing details.",
+        file: "../Screenshots/02_citizen_ai_chat_intake_02.png"
+      },
+      {
+        group: "A · Landing, Auth & Citizen Intake",
+        title: "Citizen Confirmation Gate",
+        caption: "Draft summary must be explicitly confirmed by the citizen before submission.",
+        file: "../Screenshots/02_citizen_ai_chat_intake_03.png"
+      },
+      // Group B: Sensitive Case Review & Duplicate Clustering
+      {
+        group: "B · Safety, HITL & Duplicate Clustering",
+        title: "Sensitive Case Paused in HITL Review",
+        caption: "Deterministic PolicyGate prevents sensitive or identity-hiding cases from auto-closing.",
+        file: "../Screenshots/04_sensitive_hitl_review.png"
+      },
+      {
+        group: "B · Safety, HITL & Duplicate Clustering",
+        title: "Geo-Temporal Duplicate Clustering",
+        caption: "Related complaints (cosine ≥ 0.85, same taluka, 14-day window) grouped without dropping individual GRV IDs.",
+        file: "../Screenshots/05_duplicate_cluster.png"
+      },
+      // Group C: HackFusion Extensions
+      {
+        group: "C · HackFusion Extensions (01–08)",
+        title: "Ext 01 · Live Policy & Schema Changes",
+        caption: "Policy packs V1 → V2 → V3 → V4 preview, activation, invalid_V3 rejection, and rollback.",
+        file: "../Screenshots/06_ext01_policy_versions.png"
+      },
+      {
+        group: "C · HackFusion Extensions (01–08)",
+        title: "Ext 02 & 08 · Prompt Firewall & Privacy Quorum",
+        caption: "Prompt injection inspection, PII masking, security event log, and break-glass quorum unmasking.",
+        file: "../Screenshots/07_ext02_security_firewall.png"
+      },
+      {
+        group: "C · HackFusion Extensions (01–08)",
+        title: "Ext 03 · Multi-Department Task DAG",
+        caption: "Interactive SVG dependency canvas with root complaint context, close-guard, and loop breaker.",
+        file: "../Screenshots/08_ext03_task_dag_graph.png"
+      },
+      {
+        group: "C · HackFusion Extensions (01–08)",
+        title: "Ext 04 · Field Verification & Anti-Spoofing",
+        caption: "Photo attachment EXIF/metadata check with Cloudflare R2 backed storage.",
+        file: "../Screenshots/09_ext04_evidence_verification.png"
+      },
+      {
+        group: "C · HackFusion Extensions (01–08)",
+        title: "Ext 06 · Recurring Hotspots (Burst vs Chronic)",
+        caption: "Distinguishes sudden complaint bursts from chronic zones with case citations and inspection proposals.",
+        file: "../Screenshots/10_ext06_hotspots_map.png"
+      },
+      {
+        group: "C · HackFusion Extensions (01–08)",
+        title: "Ext 07 · Simulated Clock & Escalations",
+        caption: "Time-travel SLA clock, citizen dispute reopening, and multi-tier escalation timeline.",
+        file: "../Screenshots/11_ext07_clock_escalations.png"
+      },
+      // Group D: Admin Command Center & Observability
+      {
+        group: "D · Admin Command & Observability",
+        title: "Admin Command Center (Overview)",
+        caption: "Clickable District Breakdown and Sensitive card filtering straight to relevant queues.",
+        file: "../Screenshots/12_admin_dashboard.png"
+      },
+      {
+        group: "D · Admin Command & Observability",
+        title: "Admin Command Center (Operations)",
+        caption: "Department workload metrics, SLA overview, and governance navigation.",
+        file: "../Screenshots/12_admin_dashboard_02.png"
+      },
+      {
+        group: "D · Admin Command & Observability",
+        title: "Langfuse Cloud Live Trace",
+        caption: "Trace spans across Intake → RAG → PolicyGate → HITL/Action with two-layer PII redaction.",
+        file: "../Screenshots/13_langfuse_trace.png"
+      },
+      // Group E: Flutter Mobile & WhatsApp
+      {
+        group: "E · Flutter Mobile & WhatsApp",
+        title: "Flutter Mobile App · Home",
+        caption: "Native citizen mobile portal consuming the same /api/v1/* FastAPI backend.",
+        file: "../Screenshots/14_mobile_app_home.png.jpeg"
+      },
+      {
+        group: "E · Flutter Mobile & WhatsApp",
+        title: "Flutter Mobile App · Assistant",
+        caption: "Voice and chat intake experience with offline-ready state handling.",
+        file: "../Screenshots/14_mobile_app_home.png_02.jpeg"
+      },
+      {
+        group: "E · Flutter Mobile & WhatsApp",
+        title: "WhatsApp Cloud API Bot · Citizen Flow",
+        caption: "Opt-in grievance intake and status updates over verified WhatsApp messaging.",
+        file: "../Screenshots/14_WhatsApp_01.png_01.jpeg"
+      },
+      {
+        group: "E · Flutter Mobile & WhatsApp",
+        title: "WhatsApp Cloud API Bot · Staff Notifications",
+        caption: "Officer assignment notifications and signed ACCEPT/ACK actions.",
+        file: "../Screenshots/14_WhatsApp_01.png_02.jpeg"
+      }
+    ];
+
+    let index = 0;
+    let playing = false;
+    let elapsed = 0;
+    const INTERVAL_MS = 4500;
+    let timer = null;
+
+    const thumbList = document.getElementById("thumbList");
+    const groupPill = document.getElementById("groupPill");
+    const shotTitle = document.getElementById("shotTitle");
+    const shotCaption = document.getElementById("shotCaption");
+    const counter = document.getElementById("counter");
+    const mainImg = document.getElementById("mainImg");
+    const fullBtn = document.getElementById("fullBtn");
+    const prevBtn = document.getElementById("prevBtn");
+    const nextBtn = document.getElementById("nextBtn");
+    const playBtn = document.getElementById("playBtn");
+    const progressBar = document.getElementById("progressBar");
+
+    const buttons = [];
+    let lastGroup = "";
+    SHOTS.forEach((shot, i) => {
+      if (shot.group !== lastGroup) {
+        const gl = document.createElement("div");
+        gl.className = "group-label";
+        gl.textContent = shot.group;
+        thumbList.appendChild(gl);
+        lastGroup = shot.group;
+      }
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "thumb-item";
+      btn.innerHTML = `
+        <img class="thumb-img" src="${shot.file}" alt="${shot.title}" loading="lazy" />
+        <div class="thumb-meta">
+          <div class="thumb-title">${shot.title}</div>
+          <div class="thumb-index">${i + 1} of ${SHOTS.length}</div>
+        </div>
+      `;
+      btn.addEventListener("click", () => {
+        index = i;
+        resetProgress();
+        render();
+      });
+      thumbList.appendChild(btn);
+      buttons.push(btn);
+    });
+
+    function render() {
+      const shot = SHOTS[index];
+      groupPill.textContent = shot.group;
+      shotTitle.textContent = shot.title;
+      shotCaption.textContent = shot.caption;
+      counter.textContent = `${index + 1} / ${SHOTS.length}`;
+      mainImg.src = shot.file;
+      mainImg.alt = shot.title;
+      fullBtn.href = shot.file;
+
+      buttons.forEach((b, i) => b.classList.toggle("active", i === index));
+      buttons[index].scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
+    }
+
+    function step(delta) {
+      index = (index + delta + SHOTS.length) % SHOTS.length;
+      resetProgress();
+      render();
+    }
+
+    function resetProgress() {
+      elapsed = 0;
+      progressBar.style.width = "0%";
+    }
+
+    function togglePlay() {
+      playing = !playing;
+      playBtn.textContent = playing ? "Pause" : "Auto-slide";
+      playBtn.classList.toggle("btn-primary", playing);
+      if (playing) {
+        elapsed = 0;
+        timer = setInterval(() => {
+          elapsed += 100;
+          progressBar.style.width = `${Math.min((elapsed / INTERVAL_MS) * 100, 100)}%`;
+          if (elapsed >= INTERVAL_MS) {
+            step(1);
+          }
+        }, 100);
+      } else {
+        clearInterval(timer);
+        timer = null;
+        resetProgress();
+      }
+    }
+
+    prevBtn.addEventListener("click", () => step(-1));
+    nextBtn.addEventListener("click", () => step(1));
+    playBtn.addEventListener("click", togglePlay);
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowLeft") step(-1);
+      else if (e.key === "ArrowRight") step(1);
+      else if (e.key === " ") {
+        e.preventDefault();
+        togglePlay();
+      }
+    });
+
+    render();
+  </script>
+</body>
+</html>
