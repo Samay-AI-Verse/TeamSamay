@@ -60,6 +60,7 @@ from database.schema import (
     PolicyFieldDef,
     PolicyVersion,
     User,
+    UserDepartment,
     WorkOrder,
 )
 from samadhan_ai.contracts import (
@@ -138,6 +139,22 @@ def _assert_officer_can_act(grv: Grievance, actor: AuthenticatedUser) -> None:
     raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Department officer authorization required.")
 
 
+def _user_department_ids(session: Session, user_id: uuid.UUID, primary_dept_id: str | None) -> set[str]:
+    """Return all department IDs assigned to a user (primary + multi-department mappings)."""
+    depts: set[str] = {primary_dept_id} if primary_dept_id else set()
+    try:
+        with session.begin_nested():
+            rows = session.scalars(
+                select(UserDepartment.department_id).where(UserDepartment.user_id == user_id)
+            ).all()
+            for dept_id in rows:
+                if dept_id:
+                    depts.add(dept_id)
+    except Exception:
+        pass
+    return depts
+
+
 def _assign_department_officer(session: Session, grv: Grievance) -> None:
     if grv.assigned_officer_id is not None:
         current = session.get(User, grv.assigned_officer_id)
@@ -145,7 +162,7 @@ def _assign_department_officer(session: Session, grv: Grievance) -> None:
             current is not None
             and current.role == "OFFICER"
             and current.account_status == "APPROVED"
-            and current.department_id == grv.department_id
+            and grv.department_id in _user_department_ids(session, current.id, current.department_id)
         ):
             grv.assigned_to_label = current.full_name
             return
@@ -162,13 +179,31 @@ def _assign_department_officer(session: Session, grv: Grievance) -> None:
         .group_by(Grievance.assigned_officer_id)
         .subquery()
     )
+    multi_dept_user_ids: list[uuid.UUID] = []
+    try:
+        with session.begin_nested():
+            multi_dept_user_ids = list(
+                session.scalars(
+                    select(UserDepartment.user_id).where(
+                        UserDepartment.department_id == grv.department_id
+                    )
+                ).all()
+            )
+    except Exception:
+        multi_dept_user_ids = []
+
+    dept_filter = (
+        (User.department_id == grv.department_id) | User.id.in_(multi_dept_user_ids)
+        if multi_dept_user_ids
+        else (User.department_id == grv.department_id)
+    )
     officer = session.scalar(
         select(User)
         .outerjoin(active_counts, User.id == active_counts.c.officer_id)
         .where(
             User.role == "OFFICER",
             User.account_status == "APPROVED",
-            User.department_id == grv.department_id,
+            dept_filter,
             User.id != grv.citizen_id,
         )
         .order_by(func.coalesce(active_counts.c.active_count, 0), User.created_at, User.id)
@@ -1148,9 +1183,14 @@ def list_grievances(
     if mine_only or actor.role == "CITIZEN":
         stmt = stmt.where(Grievance.citizen_id == actor.id)
     elif actor.role == "DEPARTMENT":
-        stmt = stmt.where(Grievance.department_id == actor.department_id)
+        allowed = _user_department_ids(session, actor.id, actor.department_id)
+        stmt = stmt.where(Grievance.department_id.in_(allowed))
     elif actor.role == "OFFICER" and actor.department_id != "D020":
-        stmt = stmt.where(Grievance.department_id == actor.department_id)
+        allowed = _user_department_ids(session, actor.id, actor.department_id)
+        if "D020" not in allowed:
+            stmt = stmt.where(
+                Grievance.department_id.in_(allowed) | (Grievance.assigned_officer_id == actor.id)
+            )
     elif department_id:
         stmt = stmt.where(Grievance.department_id == department_id)
 

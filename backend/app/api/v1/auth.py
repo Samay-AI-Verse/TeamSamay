@@ -208,12 +208,20 @@ def me(
     user: AuthenticatedUser = Depends(get_current_user),
 ) -> UserProfile:
     db_user = db.get(User, user.id)
+    dept_ids = (
+        auth_service._load_user_departments_map(db, [db_user]).get(user.id, ([], []))[0]
+        if db_user is not None
+        else []
+    )
+    if not dept_ids and user.department_id:
+        dept_ids = [user.department_id]
     return UserProfile(
         id=user.id,
         email=user.email,
         full_name=user.full_name,
         role=user.role,  # type: ignore[arg-type]
         department_id=user.department_id,
+        department_ids=dept_ids,
         preferred_language=user.preferred_language,
         account_status=user.account_status,  # type: ignore[arg-type]
         gender=db_user.gender if db_user else None,
