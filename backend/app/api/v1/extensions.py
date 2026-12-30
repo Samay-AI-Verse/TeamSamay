@@ -470,3 +470,338 @@ def list_recent_cases(
         }
         for g in rows
     ]
+
+
+# ---------------------------------------------------------------------------
+# Extension 08: Multi-Authority Quorum Identity Unmasking (Break-Glass Privacy)
+# ---------------------------------------------------------------------------
+
+_PRIVACY_TABLE_READY = False
+
+
+def _ensure_privacy_table(db: Session) -> None:
+    global _PRIVACY_TABLE_READY
+    if _PRIVACY_TABLE_READY:
+        return
+    from sqlalchemy import Connection, text
+
+    with db.begin_nested():
+        exists = db.execute(text("SELECT to_regclass('public.identity_unmask_requests')")).scalar()
+    if exists:
+        _PRIVACY_TABLE_READY = True
+        return
+    bind = db.get_bind()
+    engine = bind.engine if isinstance(bind, Connection) else bind
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                """
+                CREATE TABLE IF NOT EXISTS identity_unmask_requests (
+                    id UUID PRIMARY KEY,
+                    grievance_id UUID NOT NULL REFERENCES grievances(id) ON DELETE CASCADE,
+                    requested_by_id UUID NOT NULL,
+                    requested_by_name VARCHAR(160) NOT NULL,
+                    requested_by_role VARCHAR(32) NOT NULL,
+                    reason TEXT NOT NULL,
+                    required_quorum INT NOT NULL DEFAULT 2,
+                    approvers_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+                    status VARCHAR(24) NOT NULL DEFAULT 'PENDING',
+                    expires_at TIMESTAMPTZ,
+                    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                )
+                """
+            )
+        )
+    _PRIVACY_TABLE_READY = True
+
+
+class UnmaskRequestBody(BaseModel):
+    reason: str = Field(min_length=8, max_length=500)
+    required_quorum: int = Field(default=2, ge=2, le=3)
+
+
+@router.get("/privacy/requests")
+def list_privacy_quorum_cases(
+    db: Session = Depends(get_db),
+    actor: AuthenticatedUser = Depends(require_roles("OFFICER", "DEPARTMENT", "ADMIN")),
+) -> dict[str, Any]:
+    """List anonymous/sensitive complaints with multi-authority unmasking quorum status."""
+    from datetime import datetime, timezone
+    from sqlalchemy import text
+    from database.schema import User
+
+    _ensure_privacy_table(db)
+    now = datetime.now(timezone.utc)
+
+    rows = db.scalars(
+        select(Grievance)
+        .where((Grievance.identity_hiding.is_(True)) | (Grievance.sensitive.is_(True)))
+        .order_by(desc(Grievance.created_at))
+        .limit(30)
+    ).all()
+
+    req_rows = db.execute(
+        text(
+            """
+            SELECT id, grievance_id, requested_by_id, requested_by_name, requested_by_role,
+                   reason, required_quorum, approvers_json, status, expires_at, created_at
+            FROM identity_unmask_requests
+            ORDER BY created_at DESC
+            LIMIT 100
+            """
+        )
+    ).mappings().all()
+
+    latest_by_grv: dict[str, dict[str, Any]] = {}
+    for r in req_rows:
+        gid = str(r["grievance_id"])
+        if gid not in latest_by_grv:
+            approvers = list(r["approvers_json"] or [])
+            exp = r["expires_at"]
+            eff_status = r["status"]
+            if eff_status == "UNLOCKED" and exp is not None and exp <= now:
+                eff_status = "EXPIRED"
+            latest_by_grv[gid] = {
+                "request_id": str(r["id"]),
+                "requested_by_id": str(r["requested_by_id"]),
+                "requested_by_name": r["requested_by_name"],
+                "requested_by_role": r["requested_by_role"],
+                "reason": r["reason"],
+                "required_quorum": int(r["required_quorum"]),
+                "approvers": approvers,
+                "approvals_count": len(approvers),
+                "status": eff_status,
+                "expires_at": exp.isoformat() if exp else None,
+                "created_at": r["created_at"].isoformat() if r["created_at"] else None,
+                "already_approved_by_me": any(str(a.get("user_id")) == str(actor.id) for a in approvers),
+            }
+
+    items: list[dict[str, Any]] = []
+    for g in rows:
+        req_info = latest_by_grv.get(str(g.id))
+        unlocked = req_info is not None and req_info["status"] == "UNLOCKED"
+        citizen = db.get(User, g.citizen_id) if unlocked and g.citizen_id else None
+        items.append(
+            {
+                "grievance_id": str(g.id),
+                "tracking_code": g.tracking_code,
+                "category_id": g.category_id,
+                "department_id": g.department_id,
+                "taluka": g.broad_location_taluka,
+                "status": g.status,
+                "identity_hiding": bool(g.identity_hiding),
+                "sensitive": bool(g.sensitive),
+                "masked_label": f"Protected Reporter ({g.tracking_code})",
+                "request": req_info,
+                "revealed_identity": (
+                    {
+                        "full_name": citizen.full_name if citizen else "Unknown",
+                        "email": citizen.email if citizen else "",
+                        "phone_number": citizen.phone_number if citizen else "",
+                    }
+                    if unlocked
+                    else None
+                ),
+            }
+        )
+
+    return {
+        "viewer_id": str(actor.id),
+        "viewer_name": actor.full_name,
+        "viewer_role": actor.role,
+        "cases": items,
+    }
+
+
+@router.post("/privacy/{grievance_id}/request")
+def request_identity_unmask(
+    grievance_id: uuid.UUID,
+    body: UnmaskRequestBody,
+    db: Session = Depends(get_db),
+    actor: AuthenticatedUser = Depends(require_roles("OFFICER", "DEPARTMENT", "ADMIN")),
+) -> dict[str, Any]:
+    """Create a break-glass multi-authority identity reveal request (requester counts as 1st approval)."""
+    import json
+    from sqlalchemy import text
+    from database.schema import AuditLog
+
+    _ensure_privacy_table(db)
+    grv = db.get(Grievance, grievance_id)
+    if grv is None:
+        raise HTTPException(status_code=404, detail="Grievance not found.")
+
+    req_id = uuid.uuid4()
+    approvers = [
+        {
+            "user_id": str(actor.id),
+            "name": actor.full_name,
+            "role": actor.role,
+        }
+    ]
+    db.execute(
+        text(
+            """
+            INSERT INTO identity_unmask_requests
+              (id, grievance_id, requested_by_id, requested_by_name, requested_by_role,
+               reason, required_quorum, approvers_json, status)
+            VALUES
+              (:id, :gid, :uid, :uname, :urole, :reason, :quorum, CAST(:approvers AS jsonb), 'PENDING')
+            """
+        ),
+        {
+            "id": str(req_id),
+            "gid": str(grievance_id),
+            "uid": str(actor.id),
+            "uname": actor.full_name,
+            "urole": actor.role,
+            "reason": body.reason.strip(),
+            "quorum": body.required_quorum,
+            "approvers": json.dumps(approvers),
+        },
+    )
+    db.add(
+        AuditLog(
+            grievance_id=grv.id,
+            actor=f"{actor.role}:{actor.full_name}",
+            action_type="IDENTITY_UNMASK_REQUESTED",
+            policy_rule="MULTI_AUTHORITY_QUORUM",
+            affected_record=grv.tracking_code,
+            reasoning_summary=f"Requested unmask (1/{body.required_quorum} approvals). Reason: {body.reason.strip()}",
+        )
+    )
+    db.commit()
+    return {
+        "request_id": str(req_id),
+        "status": "PENDING",
+        "approvals_count": 1,
+        "required_quorum": body.required_quorum,
+        "message": f"Request logged (1/{body.required_quorum}). Waiting for another distinct authority to approve.",
+    }
+
+
+@router.post("/privacy/requests/{request_id}/approve")
+def approve_identity_unmask(
+    request_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    actor: AuthenticatedUser = Depends(require_roles("OFFICER", "DEPARTMENT", "ADMIN")),
+) -> dict[str, Any]:
+    """Approve an unmask request. Blocks self-approval so a single admin cannot reveal identity alone."""
+    import json
+    from datetime import datetime, timedelta, timezone
+    from sqlalchemy import text
+    from database.schema import AuditLog
+
+    _ensure_privacy_table(db)
+    row = db.execute(
+        text(
+            """
+            SELECT id, grievance_id, required_quorum, approvers_json, status, reason
+            FROM identity_unmask_requests
+            WHERE id = :id
+            """
+        ),
+        {"id": str(request_id)},
+    ).mappings().first()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Unmask request not found.")
+    if row["status"] == "REVOKED":
+        raise HTTPException(status_code=409, detail="This unmask request was revoked.")
+
+    approvers = list(row["approvers_json"] or [])
+    if any(str(a.get("user_id")) == str(actor.id) for a in approvers):
+        raise HTTPException(
+            status_code=409,
+            detail="Self-approval blocked! A DIFFERENT authorized official must provide the next approval.",
+        )
+
+    approvers.append({"user_id": str(actor.id), "name": actor.full_name, "role": actor.role})
+    quorum = int(row["required_quorum"])
+    unlocked = len(approvers) >= quorum
+    new_status = "UNLOCKED" if unlocked else "PENDING"
+    expires_at = (datetime.now(timezone.utc) + timedelta(minutes=30)) if unlocked else None
+
+    db.execute(
+        text(
+            """
+            UPDATE identity_unmask_requests
+            SET approvers_json = CAST(:approvers AS jsonb),
+                status = :status,
+                expires_at = :expires_at,
+                updated_at = NOW()
+            WHERE id = :id
+            """
+        ),
+        {
+            "id": str(request_id),
+            "approvers": json.dumps(approvers),
+            "status": new_status,
+            "expires_at": expires_at,
+        },
+    )
+    grv = db.get(Grievance, row["grievance_id"])
+    db.add(
+        AuditLog(
+            grievance_id=row["grievance_id"],
+            actor=f"{actor.role}:{actor.full_name}",
+            action_type="IDENTITY_UNMASK_UNLOCKED" if unlocked else "IDENTITY_UNMASK_APPROVED",
+            policy_rule="MULTI_AUTHORITY_QUORUM",
+            affected_record=grv.tracking_code if grv else str(row["grievance_id"]),
+            reasoning_summary=(
+                f"Quorum reached ({len(approvers)}/{quorum}). Identity temporarily unlocked for 30 min."
+                if unlocked
+                else f"Approval added ({len(approvers)}/{quorum})."
+            ),
+        )
+    )
+    db.commit()
+    return {
+        "request_id": str(request_id),
+        "status": new_status,
+        "approvals_count": len(approvers),
+        "required_quorum": quorum,
+        "expires_at": expires_at.isoformat() if expires_at else None,
+        "message": (
+            f"Quorum met ({len(approvers)}/{quorum}) — identity temporarily unlocked for 30 minutes."
+            if unlocked
+            else f"Approved ({len(approvers)}/{quorum}). Waiting for remaining authority."
+        ),
+    }
+
+
+@router.post("/privacy/requests/{request_id}/revoke")
+def revoke_identity_unmask(
+    request_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    actor: AuthenticatedUser = Depends(require_roles("OFFICER", "DEPARTMENT", "ADMIN")),
+) -> dict[str, Any]:
+    """Immediately re-lock a previously unlocked reporter identity."""
+    from sqlalchemy import text
+    from database.schema import AuditLog
+
+    _ensure_privacy_table(db)
+    row = db.execute(
+        text("SELECT grievance_id FROM identity_unmask_requests WHERE id = :id"),
+        {"id": str(request_id)},
+    ).mappings().first()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Unmask request not found.")
+    db.execute(
+        text(
+            "UPDATE identity_unmask_requests SET status = 'REVOKED', expires_at = NOW(), updated_at = NOW() WHERE id = :id"
+        ),
+        {"id": str(request_id)},
+    )
+    grv = db.get(Grievance, row["grievance_id"])
+    db.add(
+        AuditLog(
+            grievance_id=row["grievance_id"],
+            actor=f"{actor.role}:{actor.full_name}",
+            action_type="IDENTITY_UNMASK_REVOKED",
+            policy_rule="MULTI_AUTHORITY_QUORUM",
+            affected_record=grv.tracking_code if grv else str(row["grievance_id"]),
+            reasoning_summary="Reporter identity immediately re-locked to anonymous.",
+        )
+    )
+    db.commit()
+    return {"request_id": str(request_id), "status": "REVOKED", "message": "Reporter identity re-locked."}

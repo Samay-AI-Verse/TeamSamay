@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { api } from "@/lib/api";
+import { AccessibilityControls } from "@/components/AccessibilityControls";
 import type { Role } from "@/types/api";
 
 interface NavItem {
@@ -480,7 +481,10 @@ export function AdminShell({
               </div>
             </div>
 
-            {headerActions && <div className="flex shrink-0 items-center gap-2">{headerActions}</div>}
+            <div className="flex shrink-0 items-center gap-2">
+              <AccessibilityControls />
+              {headerActions}
+            </div>
           </header>
         )}
 
