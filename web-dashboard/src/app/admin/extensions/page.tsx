@@ -163,7 +163,7 @@ export default function ExtensionsLabPage() {
           {policyStatus?.active_version || "V1"}
         </span>
       </div>
-      <div className="flex-1 space-y-1.5 overflow-y-auto pr-1">
+      <div className="dark-scrollbar flex-1 space-y-1.5 overflow-y-auto pr-1">
         {tabs.map((t) => {
           const Icon = t.icon;
           const active = tab === t.key;
@@ -244,75 +244,69 @@ export default function ExtensionsLabPage() {
                   <p className="text-xs text-slate-500">Applies immediately to all open complaints without restart.</p>
                 </div>
               </div>
-              <div className="flex flex-col gap-3 lg:flex-row lg:items-stretch lg:gap-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 {[
                   { v: "V1", title: "Baseline", dept: "D001 · Public Works", sla: "5d SLA", extra: "Default form", canActivate: false },
                   { v: "V2", title: "Specialist Cells", dept: "D021 · Road Inspection", sla: "4d SLA", extra: "+landmark · 160 local rules", canActivate: true },
                   { v: "V3", title: "Evidence Mode", dept: "D021 · Road Inspection", sla: "2d SLA", extra: "+access_blocked · before/after", canActivate: true },
                   { v: "V4", title: "Escalations", dept: "D021 · Road Inspection", sla: "3d SLA", extra: "+days_seen · 12h|6h SLA", canActivate: true },
-                ].map((row, idx, arr) => {
+                ].map((row) => {
                   const isActive = (policyStatus?.active_version || "V1") === row.v;
                   return (
-                    <React.Fragment key={row.v}>
-                      <div
-                        className={`flex flex-1 flex-col justify-between rounded-2xl border-2 p-4 transition ${
-                          isActive
-                            ? "border-emerald-500 bg-emerald-50/70 shadow-sm"
-                            : "border-slate-200 bg-slate-50/40 hover:border-slate-300"
-                        }`}
-                      >
-                        <div>
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-sm font-bold text-slate-900">{row.v} · {row.title}</span>
-                            {isActive && (
-                              <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white">
-                                ACTIVE
-                              </span>
-                            )}
-                          </div>
-                          <div className="mt-2 text-xs text-slate-700"><strong>{row.dept}</strong></div>
-                          <div className="text-xs font-semibold text-slate-800">{row.sla}</div>
-                          <div className="mt-1 text-[11px] text-slate-500">{row.extra}</div>
+                    <div
+                      key={row.v}
+                      className={`flex min-w-0 flex-col justify-between rounded-2xl border-2 p-4 transition ${
+                        isActive
+                          ? "border-emerald-500 bg-emerald-50/70 shadow-sm"
+                          : "border-slate-200 bg-slate-50/40 hover:border-slate-300"
+                      }`}
+                    >
+                      <div>
+                        <div className="flex flex-wrap items-center justify-between gap-1.5">
+                          <span className="text-sm font-bold text-slate-900">{row.v} · {row.title}</span>
+                          {isActive && (
+                            <span className="shrink-0 rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                              ACTIVE
+                            </span>
+                          )}
                         </div>
-                        {row.canActivate && (
-                          <div className="mt-3 flex gap-1.5">
-                            <button
-                              disabled={busy}
-                              onClick={() =>
-                                runAction(async () => {
-                                  const p = await extFetch(`/policy/preview/${row.v}`);
-                                  setPolicyPreview(p);
-                                  notify("ok", `Previewed ${row.v}: ${p.open_cases_checked} open case(s).`);
-                                })
-                              }
-                              className="flex-1 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                            >
-                              Preview
-                            </button>
-                            <button
-                              disabled={busy}
-                              onClick={() =>
-                                runAction(async () => {
-                                  const r = await extFetch(`/policy/activate/${row.v}`, { method: "POST" });
-                                  notify("ok", `${row.v} → ${r.status} (re-evaluated ${r.open_cases_reevaluated})`);
-                                  await refreshBase();
-                                })
-                              }
-                              className={`flex-1 rounded-lg px-2 py-1.5 text-xs font-semibold text-white ${
-                                isActive ? "bg-emerald-600 hover:bg-emerald-700" : "bg-slate-900 hover:bg-slate-800"
-                              }`}
-                            >
-                              {isActive ? "Active" : "Activate"}
-                            </button>
-                          </div>
-                        )}
+                        <div className="mt-2 text-xs text-slate-700"><strong>{row.dept}</strong></div>
+                        <div className="text-xs font-semibold text-slate-800">{row.sla}</div>
+                        <div className="mt-1 text-[11px] text-slate-500">{row.extra}</div>
                       </div>
-                      {idx < arr.length - 1 && (
-                        <div className="hidden items-center justify-center px-1 text-lg font-bold text-slate-300 lg:flex">
-                          →
+                      {row.canActivate && (
+                        <div className="mt-3 flex gap-1.5">
+                          <button
+                            disabled={busy}
+                            onClick={() =>
+                              runAction(async () => {
+                                const p = await extFetch(`/policy/preview/${row.v}`);
+                                setPolicyPreview(p);
+                                notify("ok", `Previewed ${row.v}: ${p.open_cases_checked} open case(s).`);
+                              })
+                            }
+                            className="flex-1 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                          >
+                            Preview
+                          </button>
+                          <button
+                            disabled={busy}
+                            onClick={() =>
+                              runAction(async () => {
+                                const r = await extFetch(`/policy/activate/${row.v}`, { method: "POST" });
+                                notify("ok", `${row.v} → ${r.status} (re-evaluated ${r.open_cases_reevaluated})`);
+                                await refreshBase();
+                              })
+                            }
+                            className={`flex-1 rounded-lg px-2 py-1.5 text-xs font-semibold text-white ${
+                              isActive ? "bg-emerald-600 hover:bg-emerald-700" : "bg-slate-900 hover:bg-slate-800"
+                            }`}
+                          >
+                            {isActive ? "Active" : "Activate"}
+                          </button>
                         </div>
                       )}
-                    </React.Fragment>
+                    </div>
                   );
                 })}
               </div>

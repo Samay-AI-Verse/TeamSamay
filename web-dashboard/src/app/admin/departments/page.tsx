@@ -272,7 +272,7 @@ export default function DepartmentsManagementPage() {
       </div>
 
       {/* Seamless borderless list (matching reference dark sidebar — no bottom dividers, no blue box outline) */}
-      <div className="no-scrollbar flex-1 space-y-1 overflow-y-auto px-2.5 pb-3 pt-1">
+      <div className="dark-scrollbar flex-1 space-y-1 overflow-y-auto px-2.5 pb-3 pt-1">
         {listQ.isLoading && (
           <div className="space-y-2 p-2">
             {[1, 2, 3, 4, 5].map((i) => (

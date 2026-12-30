@@ -1368,8 +1368,8 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
     <div
       className={
         docked
-          ? "shrink-0 rounded-[16px] bg-[#f4f6f9] px-4 py-3"
-          : "mx-auto w-full max-w-2xl px-4 pb-6 pt-2 sm:px-6"
+          ? "shrink-0 border-t border-[#e9edf3] bg-[#f4f6f9] px-4 py-3 sm:px-6"
+          : "mx-auto w-full max-w-4xl shrink-0 border-t border-[#e9edf3]/80 bg-[#f4f6f9]/95 px-4 pb-5 pt-3 backdrop-blur-xs sm:px-6"
       }
     >
       {(pendingPhoto || audioBlob || micError) && (
@@ -1484,7 +1484,7 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
               ? "Add location, duration, or reply..."
               : "Describe your complaint in Marathi, Hindi, or English..."
           }
-          className="max-h-24 min-h-[40px] flex-1 resize-none bg-transparent px-1 py-1.5 font-mono text-[13px] leading-5 text-[#14161a] placeholder:text-[#8c857a] focus:outline-none"
+          className="max-h-36 min-h-[54px] flex-1 resize-none bg-transparent px-2 py-2 text-[14.5px] leading-6 text-[#14161a] placeholder:text-[#8c857a] focus:outline-none sm:text-[15px]"
         />
 
         <button
@@ -1492,9 +1492,9 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
           type="submit"
           disabled={chatLoading || (!complaintText.trim() && !audioBlob && !pendingPhoto)}
           aria-label="Send message"
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#121316] text-white transition-all hover:bg-[#5a8bd6] disabled:bg-[#edf2fa] disabled:text-[#9aa2ae]"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#121316] text-white transition-all hover:bg-[#5a8bd6] disabled:bg-[#edf2fa] disabled:text-[#9aa2ae]"
         >
-          {docked ? <Send className="h-4 w-4" /> : <ArrowUp className="h-4 w-4" />}
+          {docked ? <Send className="h-4 w-4" /> : <ArrowUp className="h-5 w-5" />}
         </button>
       </form>
     </div>
@@ -2072,7 +2072,7 @@ export function CitizenWorkspace({ initialGrievanceId }: { initialGrievanceId?: 
                 ref={homeScrollRef}
                 className="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain [overflow-anchor:none]"
               >
-                <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col justify-start gap-5 px-4 py-6 sm:gap-6 sm:px-6 sm:py-8">
+                <div className="mx-auto flex w-full max-w-4xl flex-col justify-start gap-5 px-4 pb-8 pt-6 sm:gap-6 sm:px-6 sm:pt-8">
                   <div className="pt-1">
                     <h1 className="inline-block rounded-[12px] bg-[#5a8bd6]/12 px-4 py-1.5 text-2xl font-bold tracking-tight text-[#14161a] sm:text-3xl">
                       Welcome, {firstName}!

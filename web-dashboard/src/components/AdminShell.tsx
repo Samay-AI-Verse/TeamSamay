@@ -267,7 +267,7 @@ export function AdminShell({
 
         {/* Nav Links */}
         <nav
-          className={`mt-1 flex-1 space-y-1.5 overflow-y-auto ${
+          className={`dark-scrollbar mt-1 flex-1 space-y-1.5 overflow-y-auto ${
             !isMobile && renderedExpanded ? "px-2" : "px-3"
           }`}
         >
@@ -418,11 +418,11 @@ export function AdminShell({
         <div
           className={`flex h-full shrink-0 flex-col overflow-hidden bg-[#121316] transition-[width,opacity,transform] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
             renderedExpanded && panelContent
-              ? "w-[264px] translate-x-0 opacity-100"
+              ? "w-[248px] translate-x-0 opacity-100"
               : "pointer-events-none w-0 -translate-x-3 opacity-0"
           }`}
         >
-          <div className="flex h-full w-[264px] flex-col overflow-hidden">
+          <div className="flex h-full w-[248px] flex-col overflow-hidden">
             {panelContent}
           </div>
         </div>
@@ -435,7 +435,7 @@ export function AdminShell({
       {/* ── Desktop Sidebar ── */}
       <aside
         className={`hidden shrink-0 transition-[width] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] lg:block ${
-          renderedExpanded ? "w-[332px]" : "w-[232px]"
+          renderedExpanded ? "w-[316px]" : "w-[232px]"
         }`}
       >
         {renderSidebar(false)}
@@ -487,7 +487,7 @@ export function AdminShell({
         {/* Content + notifications side-panel */}
         <div className="flex min-h-0 flex-1 overflow-hidden">
           <main
-            className={`no-scrollbar flex-1 transition-all duration-200 ${
+            className={`no-scrollbar min-w-0 flex-1 transition-all duration-200 ${
               fullBleed ? "overflow-hidden p-0" : "overflow-y-auto px-5 pb-6 pt-3 sm:px-6"
             } ${notifPanelOpen ? "lg:mr-0" : ""}`}
           >

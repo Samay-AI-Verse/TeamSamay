@@ -213,11 +213,11 @@ def update_official_account(
 
     session.add(
         AuditLog(
-            actor=f"{actor.role}:{actor.email}",
+            actor="HUMAN_ADMIN" if actor.role == "ADMIN" else "DEPARTMENT",
             actor_user_id=actor.id,
             action_type="OFFICIAL_ACCOUNT_UPDATED",
-            affected_record=account.email,
-            reasoning_summary=f"Manual profile update saved for {account.full_name} ({account.role}, {account.department_id}).",
+            affected_record=account.email[:128],
+            reasoning_summary=f"{actor.email} saved manual profile update for {account.full_name} ({account.role}, {account.department_id}).",
         )
     )
     session.commit()
