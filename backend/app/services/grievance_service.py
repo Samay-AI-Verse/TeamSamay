@@ -1826,9 +1826,16 @@ def generate_grievance_ai_summary(
     if lang_code not in {"en", "hi", "mr"}:
         lang_code = "en"
 
+    dept = session.get(Department, grv.department_id)
+    current_dept_name = dept.department_name if dept else grv.department_id
     existing = (grv.ai_summary or "").strip()
     is_already_detailed = len(existing) >= 120 and (". " in existing or existing.endswith("."))
-    if lang_code == "en" and not force and is_already_detailed:
+    # If cached summary mentions "routed to the <old dept>" instead of current dept, regenerate/sync it
+    has_stale_dept = (
+        "routed to the " in existing.lower()
+        and current_dept_name.lower() not in existing.lower()
+    )
+    if lang_code == "en" and not force and is_already_detailed and not has_stale_dept:
         return GenerateSummaryResponse(
             grievance_id=grv.id,
             ai_summary=existing,
@@ -1836,7 +1843,6 @@ def generate_grievance_ai_summary(
             cached=True,
         )
 
-    dept = session.get(Department, grv.department_id)
     cat = session.get(GrievanceCategory, grv.category_id)
     engine = build_ai_engine(session, settings)
     summary, model_used = engine.generate_case_summary(
@@ -1845,7 +1851,7 @@ def generate_grievance_ai_summary(
         current_summary=existing or None,
         taluka=grv.broad_location_taluka or "",
         locality=grv.broad_location_locality or "",
-        department_name=dept.department_name if dept else grv.department_id,
+        department_name=current_dept_name,
         category_name=(f"{cat.category} — {cat.subcategory}" if cat else grv.category_id),
         priority=grv.priority or "MEDIUM",
         status=grv.status or "",

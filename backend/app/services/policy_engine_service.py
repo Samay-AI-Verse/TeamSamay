@@ -726,6 +726,7 @@ def _apply_snapshot_to_db(
             Grievance.answers_json,
             Grievance.due_at,
             Grievance.original_due_at,
+            Grievance.ai_summary,
         ).where(Grievance.status.in_(OPEN_STATUSES))
     ).all()
 
@@ -750,6 +751,12 @@ def _apply_snapshot_to_db(
 
         old_dept = grv.department_id
         new_due_at = datetime.combine(date.fromisoformat(eff["due_date"]), time(23, 59, 59, tzinfo=timezone.utc))
+        updated_summary = grv.ai_summary
+        if updated_summary and old_dept != eff["department_id"]:
+            old_dept_name = existing_depts[old_dept].department_name if old_dept in existing_depts else ""
+            if old_dept_name and old_dept_name in updated_summary:
+                updated_summary = updated_summary.replace(old_dept_name, eff["department_name"])
+
         grievance_updates.append(
             {
                 "id": grv.id,
@@ -764,6 +771,7 @@ def _apply_snapshot_to_db(
                 "sensitive": str(cat_row["sensitive"]).lower() == "true",
                 "identity_hiding": str(cat_row["identity_hiding"]).lower() == "true",
                 "assigned_to_label": f"{eff['department_name']} - Duty Officer (Demo)",
+                "ai_summary": updated_summary,
                 "policy_gate_reason": (
                     f"Live policy {snapshot.version_code} ({eff['rule_source']}): "
                     f"dept={eff['department_id']}, sla={eff['sla_days']}d, "
