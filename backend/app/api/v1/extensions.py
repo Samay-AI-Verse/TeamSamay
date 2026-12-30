@@ -464,6 +464,9 @@ def list_recent_cases(
             "policy_version": g.policy_version,
             "escalation_level": g.escalation_level,
             "missing_required_fields": g.missing_required_fields,
+            "priority": g.priority,
+            "ai_summary": g.ai_summary or "",
+            "complaint_text": (g.complaint_text or "")[:220],
         }
         for g in rows
     ]

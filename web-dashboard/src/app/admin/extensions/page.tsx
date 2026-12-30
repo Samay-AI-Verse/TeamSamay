@@ -731,15 +731,48 @@ export default function ExtensionsLabPage() {
                 );
               };
 
+              const activeCase = cases.find((c) => c.id === selectedCaseId);
+              const problemText =
+                (activeCase?.ai_summary || activeCase?.complaint_text || "").trim();
+              const locationLabel = [activeCase?.locality, activeCase?.taluka]
+                .filter(Boolean)
+                .join(", ");
+
               return (
                 <div className="w-full max-w-[920px] space-y-3 px-6">
-                  {/* Root Node */}
-                  <div className="mx-auto max-w-md rounded-2xl border-2 border-slate-900 bg-slate-900 p-4 text-center text-white shadow">
+                  {/* Root Node — Enriched with Location, Dept/Category & Problem Summary */}
+                  <div className="mx-auto max-w-lg rounded-2xl border-2 border-slate-900 bg-slate-900 p-4 text-center text-white shadow-lg">
                     <div className="text-[10px] font-bold uppercase tracking-wider text-slate-300">
                       Main Grievance · Parallel + Dependency Graph
                     </div>
-                    <div className="mt-1 text-base font-bold">{dag.tracking_code}</div>
-                    <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[11px] font-semibold">
+                    <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
+                      <span className="text-base font-bold tracking-tight">{dag.tracking_code}</span>
+                      {activeCase?.priority && (
+                        <span className="rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-bold uppercase text-sky-200">
+                          {activeCase.priority}
+                        </span>
+                      )}
+                    </div>
+                    {(locationLabel || activeCase?.department_id) && (
+                      <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-semibold">
+                        {locationLabel && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/20 px-2.5 py-0.5 text-sky-200">
+                            <MapPin className="h-3 w-3" /> {locationLabel}
+                          </span>
+                        )}
+                        {activeCase?.department_id && (
+                          <span className="rounded-full bg-indigo-500/25 px-2.5 py-0.5 text-indigo-200">
+                            {activeCase.department_id} · {activeCase.category_id}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                    {problemText && (
+                      <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-slate-200">
+                        {problemText}
+                      </p>
+                    )}
+                    <div className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[11px] font-semibold">
                       {dag.can_close_grievance ? (
                         <>
                           <CheckCircle2 className="h-3.5 w-3.5 text-emerald-300" /> All Tasks Done — Ready to Close
