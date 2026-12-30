@@ -78,6 +78,30 @@ def save_evidence_bytes(
     return {"backend": "local", "storage_key": str(dest), "url": None}
 
 
+def read_evidence_bytes(storage_path: str) -> bytes | None:
+    """Read image bytes from Cloudflare R2 (`r2://bucket/key`) or local disk."""
+    if not storage_path:
+        return None
+    if storage_path.startswith("r2://"):
+        if not is_r2_configured():
+            return None
+        rest = storage_path[len("r2://") :]
+        bucket, sep, key = rest.partition("/")
+        if not sep or not bucket or not key:
+            return None
+        try:
+            client = _get_r2_client()
+            obj = client.get_object(Bucket=bucket, Key=key)
+            return obj["Body"].read()
+        except Exception as exc:
+            logger.warning("Cloudflare R2 get_object failed for %s: %s", storage_path, exc)
+            return None
+    path = Path(storage_path)
+    if path.exists():
+        return path.read_bytes()
+    return None
+
+
 def get_storage_status() -> dict[str, Any]:
     return {
         "provider": "cloudflare_r2" if is_r2_configured() else "local_fallback",

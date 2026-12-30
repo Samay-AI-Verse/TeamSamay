@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -39,6 +40,7 @@ from app.services import (
     escalation_service,
     policy_engine_service,
     security_guard_service,
+    storage_service,
     workflow_dag_service,
 )
 from app.services.engine_factory import build_ai_engine, get_shared_encoder
@@ -1749,12 +1751,20 @@ def save_photo_attachment(
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Cannot attach to another user's grievance.")
 
     att_id = uuid.uuid4()
-    upload_root = Path(settings.upload_dir)
-    upload_root.mkdir(parents=True, exist_ok=True)
-    target_path = upload_root / f"{att_id}{ext}"
-    target_path.write_bytes(raw_bytes)
-
     clean_name = Path(filename or f"evidence{ext}").name[:200]
+    stored = storage_service.save_evidence_bytes(
+        data=raw_bytes,
+        filename=clean_name,
+        content_type=safe_ct,
+        local_upload_dir=settings.upload_dir,
+        prefix="attachments",
+    )
+    stored_path = (
+        f"r2://{os.environ['R2_BUCKET_NAME'].strip()}/{stored['storage_key']}"
+        if stored.get("backend") == "cloudflare_r2"
+        else str(stored["storage_key"])
+    )
+
     att = GrievanceAttachment(
         id=att_id,
         draft_id=draft_id,
@@ -1763,7 +1773,7 @@ def save_photo_attachment(
         filename=clean_name,
         content_type=safe_ct,
         file_size_bytes=len(raw_bytes),
-        storage_path=str(target_path),
+        storage_path=stored_path,
     )
     session.add(att)
     session.commit()
@@ -1788,7 +1798,7 @@ def get_attachment_for_actor(
         draft = session.get(GrievanceDraft, att.draft_id)
         if draft is None or (draft.citizen_id != actor.id and actor.role != "ADMIN"):
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized to view draft photo.")
-    if not Path(att.storage_path).exists():
+    if not att.storage_path.startswith("r2://") and not Path(att.storage_path).exists():
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Attachment file missing on storage.")
     return att
 
