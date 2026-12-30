@@ -334,7 +334,7 @@ def list_registration_departments(session: Session) -> list[DepartmentOption]:
     return [
         DepartmentOption(department_id=department_id, department_name=department_name)
         for department_id, department_name in session.execute(
-            select(Department.department_id, Department.department_name).order_by(Department.department_name)
+            select(Department.department_id, Department.department_name).order_by(Department.department_id)
         ).all()
     ]
 

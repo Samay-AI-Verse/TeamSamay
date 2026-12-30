@@ -455,7 +455,7 @@ export function RegisterPortal() {
                       </option>
                       {departments.map((department) => (
                         <option key={department.department_id} value={department.department_id}>
-                          {department.department_name}
+                          {department.department_id} — {department.department_name}
                         </option>
                       ))}
                     </select>

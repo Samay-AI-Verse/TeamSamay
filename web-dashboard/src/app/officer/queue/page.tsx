@@ -592,7 +592,7 @@ function AllComplaintsContent() {
               <option value="">All Departments</option>
               {(deptsQ.data || []).map((d) => (
                 <option key={d.department_id} value={d.department_id}>
-                  {d.department_name}
+                  {d.department_id} — {d.department_name}
                 </option>
               ))}
             </select>
@@ -1036,7 +1036,7 @@ function AllComplaintsContent() {
                         >
                           {(deptsQ.data || []).map((dept) => (
                             <option key={dept.department_id} value={dept.department_id}>
-                              {dept.department_name}
+                              {dept.department_id} — {dept.department_name}
                             </option>
                           ))}
                         </select>
