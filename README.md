@@ -1,8 +1,10 @@
 <div align="center">
 
-# SamadhanSetu
+<img src="01_Source_Code/Frontend/web-dashboard/public/brand/jansparsh-logo.jpg" alt="JanSparsh Logo" width="84" />
 
-**Multilingual, policy-enforced, observable grievance redressal — built by TeamSamay for HackFusion 4.0.**
+# JanSparsh
+
+**Multilingual, policy-enforced, observable citizen grievance & governance platform — TeamSamay (HackFusion 4.0).**
 
 [Live App](https://hackfusion-4.vercel.app/) ·
 [API Docs](https://hackfusion-4.onrender.com/docs) ·
@@ -14,14 +16,14 @@
 <br/>
 
 <a href="03_Demo/Screenshots/01_landing_or_login.png">
-  <img src="03_Demo/Screenshots/01_landing_or_login.png" alt="SamadhanSetu" width="92%" />
+  <img src="03_Demo/Screenshots/01_landing_or_login.png" alt="JanSparsh" width="92%" />
 </a>
 
 </div>
 
 ---
 
-Citizens report civic issues by voice or text in **Marathi, Hindi, Hinglish, or English** across Web, Flutter Mobile, and WhatsApp. A decoupled LangGraph engine retrieves similar past cases via PostgreSQL `pgvector`, clusters duplicates without dropping tickets, enforces Category Master safety rules deterministically in Python, predicts SLA breach risks, and pauses sensitive cases for human review.
+Citizens report civic issues by voice or text in **Marathi, Hindi, Hinglish, or English** across Web, Flutter Mobile, and WhatsApp. Built on the **SamadhanSetu** decoupled LangGraph engine (`ai-core/`), JanSparsh retrieves similar past cases via PostgreSQL `pgvector`, clusters duplicates without dropping tickets, enforces Category Master safety rules deterministically in Python, predicts SLA breach risks, and pauses sensitive cases for human review.
 
 - **Stack:** Next.js 15 · FastAPI · LangGraph · Groq (`gpt-oss-120b`, `whisper-large-v3`) · PostgreSQL 16 + `pgvector(768)` · Flutter · Langfuse · Cloudflare R2
 - **Proof:** **167 real commits** · **74 pytest tests** · **9 DB migrations** · **19 product screenshots** · **8 extensions (7 required + 1 bonus)**
@@ -32,7 +34,7 @@ Citizens report civic issues by voice or text in **Marathi, Hindi, Hinglish, or 
 
 <p align="center">
   <a href="02_Documentation/Architecture_Diagram.png">
-    <img src="02_Documentation/Architecture_Diagram.png" alt="SamadhanSetu Architecture" width="100%" />
+    <img src="02_Documentation/Architecture_Diagram.png" alt="JanSparsh Architecture" width="100%" />
   </a>
 </p>
 

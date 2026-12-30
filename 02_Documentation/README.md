@@ -1,4 +1,4 @@
-# SamadhanSetu — Documentation Index (TeamSamay)
+# JanSparsh — Documentation Index (TeamSamay)
 
 This directory holds the supporting documentation required by HackFusion 4.0. For the full product overview, Mermaid architecture and vector-store diagrams, screenshot gallery, setup instructions, and compliance checklist, read the **[root README.md](../README.md)**.
 
