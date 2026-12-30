@@ -1,6 +1,6 @@
-# Screenshots Inventory — TeamSamay (19 Real Captures)
+# JanSparsh — Screenshots Inventory (19 Real Captures)
 
-All screenshots below are real captures from our running **SamadhanSetu** web portals, **Langfuse Cloud**, **Flutter Mobile App**, and **WhatsApp Cloud API Bot**.
+All screenshots below are real captures from our running **JanSparsh** (TeamSamay) web portals, **Langfuse Cloud**, **Flutter Mobile App**, and **WhatsApp Cloud API Bot**.
 
 | # | Filename | Screen / Feature Demonstrated |
 | :-: | :--- | :--- |

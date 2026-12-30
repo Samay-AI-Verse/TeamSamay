@@ -1,17 +1,20 @@
 <div align="center">
 
-<img src="01_Source_Code/Frontend/web-dashboard/public/brand/jansparsh-logo.jpg" alt="JanSparsh Logo" width="84" />
+<img src="01_Source_Code/Frontend/web-dashboard/public/brand/jansparsh-logo.jpg" alt="JanSparsh Logo" width="88" />
 
 # JanSparsh
 
 **Multilingual, policy-enforced, observable citizen grievance & governance platform — TeamSamay (HackFusion 4.0).**
 
-[Live App](https://hackfusion-4.vercel.app/) ·
-[API Docs](https://hackfusion-4.onrender.com/docs) ·
-[Interactive Gallery](03_Demo/gallery/index.html) ·
-[Architecture](02_Documentation/Architecture_Diagram.png) ·
-[Setup](#quick-start) ·
-[Extensions](#extensions-0108)
+<br/>
+
+[![LIVE WEB APP](https://img.shields.io/badge/LIVE%20WEB%20APP-LOGIN%20NOW-2563EB?style=for-the-badge&logo=vercel&logoColor=white)](https://hackfusion-4.vercel.app/)
+&nbsp;
+[![LIVE BACKEND API](https://img.shields.io/badge/LIVE%20BACKEND%20API-SWAGGER%20DOCS-0D9488?style=for-the-badge&logo=fastapi&logoColor=white)](https://hackfusion-4.onrender.com/docs)
+&nbsp;
+[![API TESTING GUIDE](https://img.shields.io/badge/HOW%20TO%20TEST%20API-CURL%20%26%20SETUP-0F172A?style=for-the-badge&logo=postman&logoColor=white)](02_Documentation/API_TESTING_GUIDE.md)
+&nbsp;
+[![SCREENSHOT GALLERY](https://img.shields.io/badge/SCREENSHOT%20GALLERY-19%20CAPTURES-4F46E5?style=for-the-badge)](03_Demo/gallery/index.html)
 
 <br/>
 
@@ -166,14 +169,17 @@ flowchart LR
 ## Quick Start
 
 ```powershell
-# 1. Configure env (never commit .env)
+# 1. Clone & configure env (never commit .env)
+git clone https://github.com/Samay-AI-Verse/TeamSamay.git
+cd TeamSamay
 Copy-Item "01_Source_Code\Other_Files\infrastructure\.env.example" "01_Source_Code\Other_Files\infrastructure\.env"
 
 # 2. Start PostgreSQL 16 + pgvector
 docker compose -f "01_Source_Code\Other_Files\infrastructure\docker-compose.yml" up -d postgres
 
-# 3. Install, migrate & seed
-pip install -e "01_Source_Code\Other_Files\ai-core" -r "01_Source_Code\Backend\backend\requirements.txt"
+# 3. Install dependencies, migrate & seed
+pip install -r "06_Setup_Instructions\Requirements.txt"
+pip install --no-deps -e "01_Source_Code\Other_Files\ai-core"
 alembic -c "01_Source_Code\Database\database\alembic.ini" upgrade head
 python -m database.seeds.run_seed
 
@@ -185,7 +191,7 @@ npm --prefix "01_Source_Code\Frontend\web-dashboard" run dev
 pytest "01_Source_Code\Other_Files\ai-core\tests" "01_Source_Code\Backend\backend\tests" -v
 ```
 
-Optional: standalone AI Core (`python 01_Source_Code/Other_Files/ai-core/main.py`) and Flutter app (`01_Source_Code/Other_Files/Mobile`).  
+**Want to test the live API right now (Swagger `/docs`, PowerShell/curl, ZIP download)?** Open [`02_Documentation/API_TESTING_GUIDE.md`](02_Documentation/API_TESTING_GUIDE.md).  
 Detailed guide & env vars: [`Installation_Guide.md`](06_Setup_Instructions/Installation_Guide.md) · [`Environment_Configuration.md`](06_Setup_Instructions/Environment_Configuration.md) · [`Requirements.txt`](06_Setup_Instructions/Requirements.txt).
 
 ---

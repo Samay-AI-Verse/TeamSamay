@@ -1,4 +1,4 @@
-# Installation & Setup Guide — SamadhanSetu (TeamSamay)
+# Installation & Setup Guide — JanSparsh (TeamSamay)
 
 ## Prerequisites
 
@@ -55,15 +55,9 @@ docker compose -f 01_Source_Code\Other_Files\infrastructure\docker-compose.yml u
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 
-# Install AI Core (editable) and Backend dependencies
-pip install -e 01_Source_Code\Other_Files\ai-core
-pip install -r 01_Source_Code\Backend\backend\requirements.txt
-```
-
-Alternatively, install the combined list:
-
-```powershell
-pip install -r 06_Setup_Instructions\Requirements.txt
+# Install combined dependencies (avoids relative `-e ../ai-core` path mismatch)
+pip install -r "06_Setup_Instructions\Requirements.txt"
+pip install --no-deps -e "01_Source_Code\Other_Files\ai-core"
 ```
 
 ---

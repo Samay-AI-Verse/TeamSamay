@@ -1,4 +1,4 @@
-# Environment Configuration Reference — SamadhanSetu
+# Environment Configuration Reference — JanSparsh (TeamSamay)
 
 > **Security Rule:** Never commit real `.env`, `.env.local`, `render.env.local`, or API keys to GitHub. All variables below are documented with safe placeholder values only.
 
