@@ -1375,6 +1375,14 @@ export function IncidentGraph({
                   </dd>
                 </div>
                 <div className="flex justify-between gap-2">
+                  <dt className="shrink-0 text-[#6e7682]">Location / Street</dt>
+                  <dd className="break-words text-right font-semibold text-[#14161a]">
+                    {detailQ.data?.grievance?.broad_location_locality ||
+                      selectedComplaint.broad_location_locality ||
+                      selectedComplaint.broad_location_taluka}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-2">
                   <dt className="shrink-0 text-[#6e7682]">Taluka</dt>
                   <dd className="break-words text-right font-semibold text-[#14161a]">
                     {selectedComplaint.broad_location_taluka}
