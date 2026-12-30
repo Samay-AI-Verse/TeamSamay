@@ -20,6 +20,7 @@ from database.schema import (
     Grievance,
     GrievanceCategory,
     LocalPolicyRule,
+    Notification,
     PolicyChangeLog,
     PolicyFieldDef,
     PolicyVersion,
@@ -739,6 +740,8 @@ def _apply_snapshot_to_db(
 
     grievance_updates: list[dict[str, Any]] = []
     new_work_orders: list[dict[str, Any]] = []
+    # Track per-department policy impact for instant in-app notifications (0 extra queries!)
+    dept_impact: dict[str, dict[str, Any]] = {}
 
     for grv in open_rows:
         cat_row = cat_map.get(grv.category_id)
@@ -750,12 +753,32 @@ def _apply_snapshot_to_db(
         followup_needed = sorted(set(missing + invalid))
 
         old_dept = grv.department_id
+        new_dept = eff["department_id"]
         new_due_at = datetime.combine(date.fromisoformat(eff["due_date"]), time(23, 59, 59, tzinfo=timezone.utc))
         updated_summary = grv.ai_summary
-        if updated_summary and old_dept != eff["department_id"]:
+        if updated_summary and old_dept != new_dept:
             old_dept_name = existing_depts[old_dept].department_name if old_dept in existing_depts else ""
             if old_dept_name and old_dept_name in updated_summary:
                 updated_summary = updated_summary.replace(old_dept_name, eff["department_name"])
+
+        stat = dept_impact.setdefault(
+            new_dept,
+            {
+                "rep_grievance_id": grv.id,
+                "dept_name": eff["department_name"],
+                "open_count": 0,
+                "routed_in": 0,
+                "followup_count": 0,
+                "evidence_modes": set(),
+            },
+        )
+        stat["open_count"] += 1
+        if old_dept != new_dept:
+            stat["routed_in"] += 1
+        if followup_needed:
+            stat["followup_count"] += 1
+        if eff["evidence_mode"] and eff["evidence_mode"] != "default":
+            stat["evidence_modes"].add(eff["evidence_mode"])
 
         grievance_updates.append(
             {
@@ -808,8 +831,38 @@ def _apply_snapshot_to_db(
     if new_work_orders:
         session.execute(insert(WorkOrder), new_work_orders)
 
+    # Bulk notify every affected department (in-app alert visible to all Officer/Department/Admin users)
+    policy_notifications: list[dict[str, Any]] = []
+    action_word = "rolled back to" if action == "ROLLBACK" else "updated to"
+    for did, stat in sorted(dept_impact.items()):
+        parts = [f"{stat['open_count']} open case(s) re-evaluated"]
+        if stat["routed_in"] > 0:
+            parts.append(f"{stat['routed_in']} newly routed to your department")
+        if stat["followup_count"] > 0:
+            parts.append(f"{stat['followup_count']} need follow-up fields")
+        if stat["evidence_modes"]:
+            parts.append(f"evidence mode: {', '.join(sorted(stat['evidence_modes']))}")
+        policy_notifications.append(
+            {
+                "id": uuid.uuid4(),
+                "grievance_id": stat["rep_grievance_id"],
+                "user_id": None,
+                "recipient_role": "OFFICER",
+                "channel": "IN_APP",
+                "language": "en",
+                "message": (
+                    f"[Policy {snapshot.version_code}] Admin {action_word} {snapshot.version_code} for "
+                    f"{did} — {stat['dept_name']}: {'; '.join(parts)}."
+                ),
+                "is_read": False,
+            }
+        )
+    if policy_notifications:
+        session.execute(insert(Notification), policy_notifications)
+
     reevaluated = len(grievance_updates)
     work_orders_created = len(new_work_orders)
+    departments_notified = len(policy_notifications)
 
     session.add(
         PolicyChangeLog(
@@ -820,6 +873,7 @@ def _apply_snapshot_to_db(
                 "snapshot_hash": snapshot.snapshot_hash,
                 "open_cases_reevaluated": reevaluated,
                 "work_orders_created": work_orders_created,
+                "departments_notified": departments_notified,
                 **summary,
             },
             created_by=actor_user_id,
@@ -834,7 +888,8 @@ def _apply_snapshot_to_db(
             affected_record=snapshot.version_code,
             reasoning_summary=(
                 f"Activated {snapshot.version_code} atomically. "
-                f"Re-evaluated {reevaluated} open case(s); created {work_orders_created} idempotent work order(s)."
+                f"Re-evaluated {reevaluated} open case(s); created {work_orders_created} idempotent work order(s); "
+                f"notified {departments_notified} department(s)."
             ),
         )
     )
@@ -847,6 +902,7 @@ def _apply_snapshot_to_db(
         "summary": summary,
         "open_cases_reevaluated": reevaluated,
         "work_orders_created": work_orders_created,
+        "departments_notified": departments_notified,
     }
 
 

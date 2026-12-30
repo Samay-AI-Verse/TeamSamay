@@ -349,7 +349,10 @@ export default function ExtensionsLabPage() {
                                 const t0 = performance.now();
                                 const r = await extFetch(`/policy/activate/${row.v}`, { method: "POST" });
                                 await refreshPolicyOnly();
-                                notify("ok", `${row.v} → ${r.status} (re-evaluated ${r.open_cases_reevaluated} in ${Math.round(performance.now() - t0)}ms)`);
+                                notify(
+                                  "ok",
+                                  `${row.v} → ${r.status} (re-evaluated ${r.open_cases_reevaluated}, notified ${r.departments_notified ?? 0} depts in ${Math.round(performance.now() - t0)}ms)`
+                                );
                               }, `activate:${row.v}`)
                             }
                             className={`flex-1 rounded-lg px-2 py-1.5 text-xs font-semibold text-white disabled:opacity-60 ${
