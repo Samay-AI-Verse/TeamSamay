@@ -26,8 +26,16 @@ from database.schema import (
     WorkOrder,
 )
 
+import os
+
 REPO_ROOT = Path(__file__).resolve().parents[4]
-POLICY_UPDATES_DIR = REPO_ROOT / "Data" / "HackFusion_Policy_Updates"
+_BUNDLED_POLICY_DIR = Path(__file__).resolve().parents[2] / "data" / "HackFusion_Policy_Updates"
+_ENV_POLICY_DIR = os.getenv("POLICY_UPDATES_DIR", "").strip()
+POLICY_UPDATES_DIR = (
+    Path(_ENV_POLICY_DIR)
+    if _ENV_POLICY_DIR
+    else (_BUNDLED_POLICY_DIR if _BUNDLED_POLICY_DIR.exists() else REPO_ROOT / "Data" / "HackFusion_Policy_Updates")
+)
 DEMO_DATE = date(2026, 12, 29)
 OPEN_STATUSES = {"Submitted", "In Progress", "Pending Human Review", "Reopened"}
 VALID_FIELD_TYPES = {"text", "integer", "boolean", "enum"}
