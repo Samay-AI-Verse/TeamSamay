@@ -13,7 +13,7 @@ function OverviewGauge({
   segments,
 }: {
   total: number;
-  segments: { label: string; value: number; color: string }[];
+  segments: { label: string; value: number; color: string; href?: string }[];
 }) {
   const radius = 64;
   const circumference = Math.PI * radius;
@@ -65,16 +65,39 @@ function OverviewGauge({
         </text>
       </svg>
 
-      <div className="mt-3 w-full space-y-1.5 text-xs">
-        {segments.map((seg) => (
-          <div key={seg.label} className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-2 text-[#5f6773]">
-              <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: seg.color }} />
-              {seg.label}
-            </span>
-            <span className="font-mono font-bold text-[#14161a]">{seg.value}</span>
-          </div>
-        ))}
+      <div className="mt-3 w-full space-y-1 text-xs">
+        {segments.map((seg) => {
+          const inner = (
+            <>
+              <span className="inline-flex items-center gap-2 text-[#5f6773] group-hover:text-[#14161a]">
+                <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: seg.color }} />
+                {seg.label}
+              </span>
+              <span className="inline-flex items-center gap-1.5 font-mono font-bold text-[#14161a]">
+                {seg.value}
+                {seg.href && (
+                  <ArrowUpRight className="h-3.5 w-3.5 text-[#9aa2ae] transition group-hover:text-[#4273be]" />
+                )}
+              </span>
+            </>
+          );
+          if (seg.href) {
+            return (
+              <Link
+                key={seg.label}
+                href={seg.href}
+                className="group flex items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 transition hover:bg-[#f4f7fb]"
+              >
+                {inner}
+              </Link>
+            );
+          }
+          return (
+            <div key={seg.label} className="flex items-center justify-between gap-2 px-2.5 py-1.5">
+              {inner}
+            </div>
+          );
+        })}
       </div>
     </div>
   );
@@ -455,7 +478,10 @@ export default function AdminOverviewPage() {
                 </p>
               </Link>
 
-              <div className="rounded-[22px] bg-white p-5 shadow-[0_2px_14px_rgba(17,24,39,0.035)]">
+              <Link
+                href="/officer/queue?sensitive=true"
+                className="rounded-[22px] bg-white p-5 shadow-[0_2px_14px_rgba(17,24,39,0.035)] transition hover:shadow-[0_6px_22px_rgba(17,24,39,0.06)]"
+              >
                 <div className="flex items-center justify-between text-xs font-medium text-[#6e7682]">
                   <span>Sensitive Protected</span>
                   <ShieldCheck className="h-4 w-4 text-[#3fb86a]" />
@@ -471,7 +497,7 @@ export default function AdminOverviewPage() {
                 <p className="mt-3.5 text-xs text-[#6e7682]">
                   Identity masking enforced across portals
                 </p>
-              </div>
+              </Link>
             </div>
 
             {/* Dual-Line Trend Chart (Pending vs In Progress) */}
@@ -551,10 +577,30 @@ export default function AdminOverviewPage() {
                   <OverviewGauge
                     total={o.total_grievances}
                     segments={[
-                      { label: "Resolved", value: resolvedApprox, color: "#8fb3e8" },
-                      { label: "Open", value: o.open_grievances, color: "#d7e3f7" },
-                      { label: "Sensitive", value: o.sensitive_cases_total, color: "#e5b3ce" },
-                      { label: "In Review", value: o.pending_hitl_approvals, color: "#3fb86a" },
+                      {
+                        label: "Resolved",
+                        value: resolvedApprox,
+                        color: "#8fb3e8",
+                        href: "/officer/queue?status=Resolved",
+                      },
+                      {
+                        label: "Open",
+                        value: o.open_grievances,
+                        color: "#d7e3f7",
+                        href: "/officer/queue?status=Open",
+                      },
+                      {
+                        label: "Sensitive",
+                        value: o.sensitive_cases_total,
+                        color: "#e5b3ce",
+                        href: "/officer/queue?sensitive=true",
+                      },
+                      {
+                        label: "In Review",
+                        value: o.pending_hitl_approvals,
+                        color: "#3fb86a",
+                        href: "/officer/queue?status=Pending%20Human%20Review",
+                      },
                     ]}
                   />
                 </div>

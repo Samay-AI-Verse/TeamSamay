@@ -110,7 +110,7 @@ function AllComplaintsContent() {
   const [assignFilter, setAssignFilter] = useState<"" | "assigned" | "unassigned">("");
   const [slaFilter, setSlaFilter] = useState<"" | "overdue" | "ontrack">("");
   const [monthFilter, setMonthFilter] = useState("");
-  const [sensitiveOnly, setSensitiveOnly] = useState(false);
+  const [sensitiveOnly, setSensitiveOnly] = useState(searchParams.get("sensitive") === "true");
   const [searchQuery, setSearchQuery] = useState("");
   const [sortBy, setSortBy] = useState<SortMode>("newest");
   const [page, setPage] = useState(1);
@@ -290,7 +290,11 @@ function AllComplaintsContent() {
       if (attention === "unassigned" && !isUnassigned) return false;
       if (attention === "reopened" && g.status !== "Reopened") return false;
 
-      if (statusFilter && g.status !== statusFilter) return false;
+      if (statusFilter === "Open") {
+        if (RESOLVED_STATUSES.has(g.status)) return false;
+      } else if (statusFilter && g.status !== statusFilter) {
+        return false;
+      }
       if (talukaFilter && g.broad_location_taluka !== talukaFilter) return false;
       if (deptFilter && g.department_id !== deptFilter) return false;
       if (priorityFilter && g.priority !== priorityFilter) return false;
