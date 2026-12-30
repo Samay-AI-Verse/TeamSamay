@@ -107,34 +107,60 @@ def _to_summary(grv: Grievance, citizen_name: str | None = None) -> GrievanceSum
     )
 
 
-def _assert_can_view_grievance(grv: Grievance, actor: AuthenticatedUser) -> None:
+def _assert_can_view_grievance(
+    grv: Grievance,
+    actor: AuthenticatedUser,
+    session: Session | None = None,
+) -> None:
     if actor.role == "ADMIN":
         return
     if grv.citizen_id == actor.id:
         return
     if actor.role == "CITIZEN":
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Cannot access another citizen's grievance.")
+    allowed_depts = (
+        _user_department_ids(session, actor.id, actor.department_id)
+        if session is not None
+        else ({actor.department_id} if actor.department_id else set())
+    )
     if actor.role == "OFFICER":
-        if actor.department_id not in {grv.department_id, "D020"}:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Cannot access grievance assigned to another department.",
-            )
-        return
+        if (
+            grv.assigned_officer_id == actor.id
+            or grv.department_id in allowed_depts
+            or "D020" in allowed_depts
+        ):
+            return
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Cannot access grievance assigned to another department.",
+        )
     if actor.role == "DEPARTMENT":
-        if actor.department_id != grv.department_id:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Cannot access grievance assigned to another department.",
-            )
-        return
+        if grv.department_id in allowed_depts:
+            return
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Cannot access grievance assigned to another department.",
+        )
     raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Unauthorized role.")
 
 
-def _assert_officer_can_act(grv: Grievance, actor: AuthenticatedUser) -> None:
+def _assert_officer_can_act(
+    grv: Grievance,
+    actor: AuthenticatedUser,
+    session: Session | None = None,
+) -> None:
     if actor.role == "ADMIN":
         return
-    if actor.role == "OFFICER" and actor.department_id in {grv.department_id, "D020"}:
+    allowed_depts = (
+        _user_department_ids(session, actor.id, actor.department_id)
+        if session is not None
+        else ({actor.department_id} if actor.department_id else set())
+    )
+    if actor.role == "OFFICER" and (
+        grv.assigned_officer_id == actor.id
+        or grv.department_id in allowed_depts
+        or "D020" in allowed_depts
+    ):
         return
     raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Department officer authorization required.")
 
@@ -1090,7 +1116,7 @@ def decide_human_approval(
 
     grv = session.get(Grievance, approval.grievance_id)
     assert grv is not None
-    _assert_officer_can_act(grv, actor)
+    _assert_officer_can_act(grv, actor, session)
 
     engine = build_ai_engine(session, settings)
     resumed = engine.resume_triage(
@@ -1215,7 +1241,7 @@ def get_grievance_detail(
     grv = session.get(Grievance, grievance_id)
     if grv is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Grievance not found.")
-    _assert_can_view_grievance(grv, actor)
+    _assert_can_view_grievance(grv, actor, session)
 
     citizen = session.get(User, grv.citizen_id) if grv.citizen_id else None
     pending_app = session.scalar(
@@ -1413,7 +1439,7 @@ def reassign_grievance(
     grv = session.get(Grievance, grievance_id)
     if grv is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Grievance not found.")
-    _assert_officer_can_act(grv, actor)
+    _assert_officer_can_act(grv, actor, session)
     dept = session.get(Department, req.department_id)
     if dept is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Target department not found.")
@@ -1455,7 +1481,7 @@ def update_grievance_status(
     grv = session.get(Grievance, grievance_id)
     if grv is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Grievance not found.")
-    _assert_officer_can_act(grv, actor)
+    _assert_officer_can_act(grv, actor, session)
 
     if req.new_status in {"Resolved", "Closed"} and not (req.resolution_text or grv.resolution_text):
         raise HTTPException(
@@ -1757,7 +1783,7 @@ def get_attachment_for_actor(
         grv = session.get(Grievance, att.grievance_id)
         if grv is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Grievance not found.")
-        _assert_can_view_grievance(grv, actor)
+        _assert_can_view_grievance(grv, actor, session)
     elif att.draft_id is not None:
         draft = session.get(GrievanceDraft, att.draft_id)
         if draft is None or (draft.citizen_id != actor.id and actor.role != "ADMIN"):
@@ -1784,7 +1810,7 @@ def generate_grievance_ai_summary(
     grv = session.get(Grievance, grievance_id)
     if grv is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Grievance not found.")
-    _assert_can_view_grievance(grv, actor)
+    _assert_can_view_grievance(grv, actor, session)
 
     lang_code = (lang or "en").strip().lower()
     if lang_code not in {"en", "hi", "mr"}:
