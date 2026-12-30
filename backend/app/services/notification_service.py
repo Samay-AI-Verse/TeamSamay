@@ -98,14 +98,19 @@ def queue_staff_whatsapp_message(
     user: User,
     event_key: str,
     text: str,
+    buttons: list[dict[str, str]] | None = None,
 ) -> bool:
-    """Queue a direct WhatsApp message to an officer/department user's registered mobile number."""
+    """Queue a direct WhatsApp message (with optional quick-reply buttons) to an officer/department user's mobile."""
     contact = ensure_staff_whatsapp_contact(session, user)
     recipient_phone = contact.phone_number if contact is not None else _canonical_phone(user.phone_number or "")
     if len(recipient_phone) != 12 or not recipient_phone.startswith("91"):
         return False
     if session.scalar(select(NotificationDelivery.id).where(NotificationDelivery.event_key == event_key)):
         return False
+    clean_buttons = _normalize_buttons(buttons)
+    payload: dict[str, object] = {"text": text[:4000]}
+    if clean_buttons:
+        payload["buttons"] = clean_buttons
     session.add(
         NotificationDelivery(
             event_key=event_key,
@@ -113,7 +118,7 @@ def queue_staff_whatsapp_message(
             recipient_address=recipient_phone,
             channel="WHATSAPP",
             template_key="session_text",
-            payload={"text": text[:4000]},
+            payload=payload,
         )
     )
     return True

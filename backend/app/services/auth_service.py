@@ -396,6 +396,9 @@ def register_official(session: Session, req: OfficialRegisterRequest) -> Officia
             "has been received and is pending approval.\n"
             "Once approved by Admin/Department, you will receive live complaint assignments on this WhatsApp number."
         ),
+        buttons=[
+            {"id": "STATUS", "title": "Check Status"},
+        ],
     )
     session.commit()
     session.refresh(user)
@@ -547,6 +550,9 @@ def decide_department_account(
                 f"Your SamadhanSetu Department account for {department.department_name} ({department.department_id}) "
                 "is APPROVED! You can now sign in to the department dashboard and manage officers & complaints."
             ),
+            buttons=[
+                {"id": "STATUS", "title": "Check Status"},
+            ],
         )
     session.commit()
     session.refresh(account)
@@ -579,6 +585,9 @@ def decide_officer_account(
                 f"Your SamadhanSetu Officer account for {department.department_name} ({department.department_id}) "
                 "is APPROVED! Open the SamadhanSetu mobile app to view your department complaints and live alerts."
             ),
+            buttons=[
+                {"id": "STATUS", "title": "Check Status"},
+            ],
         )
     session.commit()
     session.refresh(account)

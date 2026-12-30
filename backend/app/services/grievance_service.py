@@ -721,7 +721,11 @@ def submit_grievance(
                 old_status="Submitted",
                 new_status="In Progress",
                 changed_by_actor="AI_SYSTEM",
-                notes=f"Routine complaint auto-routed to {dec.assigned_department_id} with mock work-order.",
+                notes=(
+                    f"Auto-routed to {grv.department_id} and assigned to "
+                    f"{grv.assigned_to_label or grv.department_id}. "
+                    "Work order created and notifications queued."
+                ),
             )
         )
 
@@ -919,7 +923,11 @@ def submit_grievance(
                         old_status="Submitted",
                         new_status="In Progress",
                         changed_by_actor="AI_SYSTEM",
-                        notes=f"Secondary routine issue auto-routed to {sec_dec.assigned_department_id} with mock work-order.",
+                        notes=(
+                            f"Secondary issue auto-routed to {sec_grv.department_id} and assigned to "
+                            f"{sec_grv.assigned_to_label or sec_grv.department_id}. "
+                            "Work order created and notifications queued."
+                        ),
                     )
                 )
 

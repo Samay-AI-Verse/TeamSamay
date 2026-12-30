@@ -70,6 +70,20 @@ export default function ExtensionsLabPage() {
   // Ext 03
   const [dag, setDag] = useState<any>(null);
   const [transferMsg, setTransferMsg] = useState<string>("");
+  const [dagZoom, setDagZoom] = useState<number>(0.9);
+  const [dagPan, setDagPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const dagDragRef = React.useRef<{ active: boolean; startX: number; startY: number; origX: number; origY: number }>({
+    active: false,
+    startX: 0,
+    startY: 0,
+    origX: 0,
+    origY: 0,
+  });
+  const clampZoom = (z: number) => Math.min(1.8, Math.max(0.45, Number(z.toFixed(2))));
+  const resetDagView = () => {
+    setDagZoom(0.9);
+    setDagPan({ x: 0, y: 0 });
+  };
 
   // Ext 04
   const [beforeFile, setBeforeFile] = useState<File | null>(null);
@@ -219,12 +233,15 @@ export default function ExtensionsLabPage() {
     <AdminShell
       requiredRoles={["ADMIN", "OFFICER"]}
       hideHeader
+      fullBleed={tab === "dag"}
       sidebarExtension={sidebarPanel}
     >
-      <div className="space-y-5 p-6 text-sm">
+      <div className={tab === "dag" ? "relative h-full w-full overflow-hidden text-sm" : "space-y-5 p-6 text-sm"}>
         {toast && (
           <div
-            className={`rounded-2xl border px-5 py-3 text-sm font-semibold ${
+            className={`${
+              tab === "dag" ? "absolute left-1/2 top-20 z-30 -translate-x-1/2 shadow-lg" : ""
+            } rounded-2xl border px-5 py-3 text-sm font-semibold ${
               toast.kind === "ok"
                 ? "border-emerald-200 bg-emerald-50 text-emerald-800"
                 : "border-rose-200 bg-rose-50 text-rose-800"
@@ -476,23 +493,61 @@ export default function ExtensionsLabPage() {
           </div>
         )}
 
-        {/* TAB 03: Task DAG & Loop Breaker — Clean n8n-style canvas */}
+        {/* TAB 03: Task DAG & Loop Breaker — Full-bleed n8n-style interactive zoom/pan canvas */}
         {tab === "dag" && (
           <div
-            className="space-y-4 rounded-2xl border border-slate-200 p-6"
+            className="relative h-full w-full cursor-grab select-none overflow-hidden active:cursor-grabbing"
             style={{
               backgroundColor: "#f8fafc",
-              backgroundImage: "radial-gradient(#cbd5e1 1.1px, transparent 1.1px)",
-              backgroundSize: "22px 22px",
+              backgroundImage: "radial-gradient(#cbd5e1 1.2px, transparent 1.2px)",
+              backgroundSize: `${Math.max(12, Math.round(24 * dagZoom))}px ${Math.max(12, Math.round(24 * dagZoom))}px`,
+              backgroundPosition: `${dagPan.x}px ${dagPan.y}px`,
+            }}
+            onWheel={(e) => {
+              e.preventDefault();
+              const delta = e.deltaY < 0 ? 0.08 : -0.08;
+              setDagZoom((z) => clampZoom(z + delta));
+            }}
+            onPointerDown={(e) => {
+              const target = e.target as HTMLElement;
+              if (target.closest("button, select, input, a")) return;
+              dagDragRef.current = {
+                active: true,
+                startX: e.clientX,
+                startY: e.clientY,
+                origX: dagPan.x,
+                origY: dagPan.y,
+              };
+              (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+            }}
+            onPointerMove={(e) => {
+              if (!dagDragRef.current.active) return;
+              setDagPan({
+                x: dagDragRef.current.origX + (e.clientX - dagDragRef.current.startX),
+                y: dagDragRef.current.origY + (e.clientY - dagDragRef.current.startY),
+              });
+            }}
+            onPointerUp={(e) => {
+              dagDragRef.current.active = false;
+              if ((e.currentTarget as HTMLElement).hasPointerCapture(e.pointerId)) {
+                (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
+              }
+            }}
+            onPointerCancel={() => {
+              dagDragRef.current.active = false;
             }}
           >
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <label className="text-xs font-bold uppercase tracking-wide text-slate-500">Grievance:</label>
+            {/* Floating Top Bar */}
+            <div className="pointer-events-none absolute inset-x-4 top-4 z-20 flex flex-wrap items-center justify-between gap-3">
+              <div className="pointer-events-auto flex flex-wrap items-center gap-2.5 rounded-2xl border border-slate-200/90 bg-white/95 px-3.5 py-2 shadow-sm backdrop-blur">
+                <label className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Grievance:</label>
                 <select
                   value={selectedCaseId}
-                  onChange={(e) => setSelectedCaseId(e.target.value)}
-                  className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800"
+                  onChange={(e) => {
+                    setSelectedCaseId(e.target.value);
+                    resetDagView();
+                  }}
+                  className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-800 focus:outline-none"
                 >
                   {cases.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -507,19 +562,72 @@ export default function ExtensionsLabPage() {
                   runAction(async () => {
                     const r = await extFetch(`/tasks/${selectedCaseId}/init-burst-pipe`, { method: "POST" });
                     setDag(r);
+                    resetDagView();
                     notify("ok", "Workflow initialized: Water & Electricity parallel; Road waits for Water.");
                   })
                 }
-                className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+                className="pointer-events-auto inline-flex items-center gap-1.5 rounded-2xl bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-slate-800 disabled:opacity-50"
               >
                 <GitBranch className="h-3.5 w-3.5" /> Create Multi-Dept Workflow
               </button>
             </div>
+
             {transferMsg && (
-              <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-semibold text-amber-900">
+              <div className="absolute left-1/2 top-20 z-20 -translate-x-1/2 rounded-xl border border-amber-200 bg-amber-50/95 px-4 py-2 text-xs font-semibold text-amber-900 shadow">
                 {transferMsg}
               </div>
             )}
+
+            {/* Floating Bottom-Left n8n Zoom Controls */}
+            <div className="absolute bottom-4 left-4 z-20 flex items-center gap-1 rounded-2xl border border-slate-200/90 bg-white/95 p-1.5 shadow-md backdrop-blur">
+              <button
+                type="button"
+                title="Zoom out"
+                onClick={() => setDagZoom((z) => clampZoom(z - 0.12))}
+                className="flex h-8 w-8 items-center justify-center rounded-xl text-base font-bold text-slate-700 hover:bg-slate-100"
+              >
+                −
+              </button>
+              <button
+                type="button"
+                title="Reset zoom"
+                onClick={resetDagView}
+                className="min-w-[54px] rounded-xl px-2 py-1 text-center text-xs font-bold text-slate-800 hover:bg-slate-100"
+              >
+                {Math.round(dagZoom * 100)}%
+              </button>
+              <button
+                type="button"
+                title="Zoom in"
+                onClick={() => setDagZoom((z) => clampZoom(z + 0.12))}
+                className="flex h-8 w-8 items-center justify-center rounded-xl text-base font-bold text-slate-700 hover:bg-slate-100"
+              >
+                +
+              </button>
+              <div className="mx-0.5 h-5 w-px bg-slate-200" />
+              <button
+                type="button"
+                title="Fit to view"
+                onClick={resetDagView}
+                className="rounded-xl px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+              >
+                Fit
+              </button>
+            </div>
+
+            {/* Subtle Pan/Zoom Hint */}
+            <div className="pointer-events-none absolute bottom-4 right-4 z-20 rounded-xl bg-white/80 px-3 py-1.5 text-[11px] font-medium text-slate-500 shadow-xs backdrop-blur">
+              Drag to pan · Scroll to zoom
+            </div>
+
+            {/* Interactive Transformed Graph Viewport */}
+            <div
+              className="flex h-full w-full items-center justify-center pt-10"
+              style={{
+                transform: `translate(${dagPan.x}px, ${dagPan.y}px) scale(${dagZoom})`,
+                transformOrigin: "center center",
+              }}
+            >
             {dag && (() => {
               const byCode = Object.fromEntries(dag.tasks.map((t: any) => [t.task_code, t]));
               const water = byCode["T-WATER"];
@@ -624,7 +732,7 @@ export default function ExtensionsLabPage() {
               };
 
               return (
-                <div className="space-y-4 pt-2">
+                <div className="w-full max-w-[920px] space-y-3 px-6">
                   {/* Root Node */}
                   <div className="mx-auto max-w-md rounded-2xl border-2 border-slate-900 bg-slate-900 p-4 text-center text-white shadow">
                     <div className="text-[10px] font-bold uppercase tracking-wider text-slate-300">
@@ -707,6 +815,7 @@ export default function ExtensionsLabPage() {
                 </div>
               );
             })()}
+            </div>
           </div>
         )}
 
