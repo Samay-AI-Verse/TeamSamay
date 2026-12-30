@@ -203,7 +203,7 @@ Detailed guide & env vars: [`Installation_Guide.md`](06_Setup_Instructions/Insta
 02_Documentation/        MASTER_SYSTEM_GUIDE.md, Project_Overview.pdf, Architecture_Diagram.png
 03_Demo/                 19 real screenshots + interactive gallery/index.html
 04_Test_Cases/           Test_Cases.pdf (74 pytest tests) + Sample_Test_Data (V2–V4, invalid_V3, eval, mock CSVs)
-05_Presentation/         Project_Presentation.pptx (10 slides)
+05_Presentation/         hackfusionpptfinal.pdf (Final evaluation presentation)
 06_Setup_Instructions/   Installation_Guide.md, Requirements.txt, Environment_Configuration.md
 ```
 

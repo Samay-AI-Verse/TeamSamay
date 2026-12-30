@@ -121,4 +121,4 @@ pytest "01_Source_Code\Other_Files\ai-core\tests" "01_Source_Code\Backend\backen
 ### Download Submission ZIP (Without Git)
 1. Open **https://github.com/Samay-AI-Verse/TeamSamay**.
 2. Click **`<> Code`** → **`Download ZIP`**.
-3. Extract locally and open **`03_Demo/gallery/index.html`** for the interactive screenshot viewer, **`02_Documentation/Project_Overview.pdf`** for the formatted overview PDF, or **`05_Presentation/Project_Presentation.pptx`** for the slide deck.
+3. Extract locally and open **`03_Demo/gallery/index.html`** for the interactive screenshot viewer, **`02_Documentation/Project_Overview.pdf`** for the formatted overview PDF, or **`05_Presentation/hackfusionpptfinal.pdf`** for the final presentation.

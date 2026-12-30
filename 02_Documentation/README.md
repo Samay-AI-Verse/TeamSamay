@@ -29,7 +29,7 @@
 | **[`01_Source_Code/`](../01_Source_Code)** | `Frontend/web-dashboard` (Next.js 15), `Backend/backend` (FastAPI), `Database/database` (Alembic), `Other_Files/ai-core` (LangGraph), `Other_Files/Mobile` (Flutter) |
 | **[`03_Demo/`](../03_Demo)** | **19 real screenshots** ([inventory](../03_Demo/Screenshots/README_SCREENSHOTS.md)) + interactive **[`gallery/index.html`](../03_Demo/gallery/index.html)** |
 | **[`04_Test_Cases/`](../04_Test_Cases)** | **[Test_Cases.pdf](../04_Test_Cases/Test_Cases.pdf)** (`74` real pytest cases) + `Sample_Test_Data/` (`V2–V4`, `invalid_V3`, unseen eval, 800-case mock dataset) |
-| **[`05_Presentation/`](../05_Presentation)** | **[Project_Presentation.pptx](../05_Presentation/Project_Presentation.pptx)** (10-slide deck) |
+| **[`05_Presentation/`](../05_Presentation)** | **[hackfusionpptfinal.pdf](../05_Presentation/hackfusionpptfinal.pdf)** (Final evaluation presentation) |
 | **[`06_Setup_Instructions/`](../06_Setup_Instructions)** | **[Installation_Guide.md](../06_Setup_Instructions/Installation_Guide.md)** · **[Environment_Configuration.md](../06_Setup_Instructions/Environment_Configuration.md)** · **[Requirements.txt](../06_Setup_Instructions/Requirements.txt)** |
 
 ---
